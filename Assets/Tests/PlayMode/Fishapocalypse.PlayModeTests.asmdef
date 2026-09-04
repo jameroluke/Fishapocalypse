@@ -1,0 +1,20 @@
+{
+    "name": "Fishapocalypse.PlayModeTests",
+    "rootNamespace": "Fishapocalypse.Tests.PlayMode",
+    "references": [
+        "Fishapocalypse.Runtime",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "noEngineReferences": false
+}

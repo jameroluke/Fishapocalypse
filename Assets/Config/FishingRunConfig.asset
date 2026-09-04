@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6952abf673886c944b7a4ae829b0218d, type: 3}
+  m_Name: FishingRunConfig
+  m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingRunConfig
+  maxLineDepth: 300
+  lineSpeed: 1.5
+  reelSpeedMultiplier: 10
+  horizontalSpeed: 6
+  horizontalLimit: 7.2
+  maxLineWeight: 50
+  baseLaunchVelocity: {x: 0, y: 35}
+  launchHorizontalSpread: 2.5
+  airborneGravityScale: 0.75
+  launchAngularSpeed: 90
+  minimumAirborneApexHeight: 20
+  hookCapacity: 10
+  caughtBackOffset: {x: 0.12, y: 0.18}
+  caughtBackRowStep: {x: 0.05, y: 0.06}
+  reelHangOffset: {x: 0.42, y: -0.65}
+  reelHangRowStep: {x: 0.06, y: -0.3}
+  caughtItemScale: 0.7
+  reelSpringStrength: 45
+  reelDamping: 8
+  reelSwayAmplitude: 0.1
+  reelSwayFrequency: 4
+  reelMaximumTilt: 20

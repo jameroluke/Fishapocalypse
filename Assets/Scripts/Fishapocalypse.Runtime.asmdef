@@ -1,0 +1,17 @@
+{
+    "name": "Fishapocalypse.Runtime",
+    "rootNamespace": "Fishapocalypse",
+    "references": [
+        "Unity.InputSystem",
+        "Unity.ugui"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

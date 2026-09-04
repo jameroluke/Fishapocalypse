@@ -1,0 +1,143 @@
+using System;
+using UnityEngine;
+
+namespace Fishapocalypse.Fishing
+{
+    public sealed class FishingCameraFollow : MonoBehaviour
+    {
+        [SerializeField] private Transform target;
+        [SerializeField] private FishingRunController runController;
+        [SerializeField, Min(0f)] private float verticalLookAhead = 1.5f;
+        [SerializeField, Min(0.01f)] private float smoothTime = 0.2f;
+        [SerializeField, Min(0f)] private float tensionShakeMagnitude = 0.06f;
+        [SerializeField, Min(0.01f)] private float tensionShakeFrequency = 22f;
+
+        private Vector3 surfaceCameraPosition;
+        private float smoothedY;
+        private float verticalVelocity;
+        private Vector2 currentShakeOffset;
+        private Transform shootoutTarget;
+        private Vector3 preShootoutPosition;
+        private float shootoutVelocity;
+        private Action restoreCompleted;
+
+        public bool IsTensionShakeActive =>
+            runController != null &&
+            runController.Phase == FishingPhase.Reeling &&
+            tensionShakeMagnitude > 0f;
+        public Vector2 CurrentShakeOffset => currentShakeOffset;
+        public float TensionShakeMagnitude => tensionShakeMagnitude;
+        public bool IsShootoutMode { get; private set; }
+        public bool IsRestoringShootout { get; private set; }
+        public Transform ShootoutTarget => shootoutTarget;
+
+        private void Awake()
+        {
+            CaptureSurfaceCameraPosition();
+        }
+
+        private void LateUpdate()
+        {
+            if (IsShootoutMode || IsRestoringShootout)
+            {
+                UpdateShootoutCamera();
+                return;
+            }
+
+            if (target == null)
+            {
+                return;
+            }
+
+            float targetY = runController != null ? runController.HookPosition.y : target.position.y;
+            float desiredY = Mathf.Min(surfaceCameraPosition.y, targetY + verticalLookAhead);
+            smoothedY = Mathf.SmoothDamp(smoothedY, desiredY, ref verticalVelocity, smoothTime);
+
+            currentShakeOffset = Vector2.zero;
+            if (IsTensionShakeActive)
+            {
+                float tensionTime = Time.unscaledTime * tensionShakeFrequency;
+                currentShakeOffset = new Vector2(
+                    Mathf.Sin(tensionTime) * tensionShakeMagnitude * 0.7f,
+                    Mathf.Sin(tensionTime * 1.47f + 0.8f) * tensionShakeMagnitude * 0.5f);
+            }
+
+            Vector3 position = surfaceCameraPosition;
+            position.x += currentShakeOffset.x;
+            position.y = smoothedY + currentShakeOffset.y;
+            transform.position = position;
+        }
+
+        public void BeginShootoutFollow()
+        {
+            preShootoutPosition = transform.position;
+            shootoutVelocity = 0f;
+            shootoutTarget = null;
+            restoreCompleted = null;
+            IsShootoutMode = true;
+            IsRestoringShootout = false;
+            currentShakeOffset = Vector2.zero;
+        }
+
+        public void SetShootoutTarget(Transform newTarget)
+        {
+            if (IsShootoutMode)
+            {
+                shootoutTarget = newTarget;
+            }
+        }
+
+        public void RestoreFromShootout(Action onCompleted)
+        {
+            if (!IsShootoutMode && !IsRestoringShootout)
+            {
+                onCompleted?.Invoke();
+                return;
+            }
+
+            shootoutTarget = null;
+            IsShootoutMode = false;
+            IsRestoringShootout = true;
+            restoreCompleted = onCompleted;
+        }
+
+        private void UpdateShootoutCamera()
+        {
+            Vector3 current = transform.position;
+            float desiredY = IsRestoringShootout
+                ? preShootoutPosition.y
+                : shootoutTarget != null ? shootoutTarget.position.y : current.y;
+            current.x = preShootoutPosition.x;
+            current.z = preShootoutPosition.z;
+            current.y = Mathf.SmoothDamp(current.y, desiredY, ref shootoutVelocity, smoothTime);
+            transform.position = current;
+
+            if (!IsRestoringShootout || Mathf.Abs(current.y - desiredY) > 0.01f)
+            {
+                return;
+            }
+
+            transform.position = preShootoutPosition;
+            IsRestoringShootout = false;
+            shootoutVelocity = 0f;
+            Action callback = restoreCompleted;
+            restoreCompleted = null;
+            callback?.Invoke();
+        }
+
+        public void Configure(Transform followTarget, FishingRunController controller = null)
+        {
+            target = followTarget;
+            runController = controller;
+            CaptureSurfaceCameraPosition();
+        }
+
+        private void CaptureSurfaceCameraPosition()
+        {
+            surfaceCameraPosition = transform.position;
+            smoothedY = surfaceCameraPosition.y;
+            verticalVelocity = 0f;
+            currentShakeOffset = Vector2.zero;
+        }
+    }
+}
