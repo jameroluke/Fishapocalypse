@@ -234,6 +234,7 @@ namespace Fishapocalypse.Tests.PlayMode
 
             Assert.That(shootoutController.CurrentTarget, Is.SameAs(closestFish));
             Assert.That(cameraFollow.ShootoutTarget, Is.SameAs(closestFish.transform));
+            float shootoutStartX = cameraObject.transform.position.x;
             Assert.That(shootoutController.CurrentTargetHeightMeters,
                 Is.EqualTo(closestFish.AirborneBody.position.y - runController.SurfaceY).Within(0.001f));
             Assert.That(heightLabel.enabled, Is.True);
@@ -251,7 +252,7 @@ namespace Fishapocalypse.Tests.PlayMode
 
             Assert.That(cameraObject.transform.position.y, Is.LessThan(6f));
             Assert.That(cameraObject.transform.position.x,
-                Is.EqualTo(motor.transform.position.x).Within(0.0001f),
+                Is.EqualTo(shootoutStartX).Within(0.0001f),
                 "Shootout preserves the horizontal framing established while centering the reeling grapple.");
             Assert.That(cameraObject.transform.position.z, Is.EqualTo(-10f).Within(0.0001f));
             Assert.That(targetChangeCount, Is.EqualTo(1));

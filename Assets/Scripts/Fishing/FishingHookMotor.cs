@@ -11,6 +11,10 @@ namespace Fishapocalypse.Fishing
         private float descentSpeed;
         private float reelSpeed;
         private float reelTargetY;
+        private float reelTargetX;
+        private float reelStartX;
+        private float reelCenterDuration;
+        private float reelElapsed;
         private float horizontalSpeed;
         private float horizontalLimit = 7.2f;
         private float steering;
@@ -52,6 +56,9 @@ namespace Fishapocalypse.Fishing
             }
 
             Vector2 reelPosition = Body.position;
+            reelElapsed += Time.fixedDeltaTime;
+            float centerProgress = reelCenterDuration > 0f ? Mathf.Clamp01(reelElapsed / reelCenterDuration) : 1f;
+            reelPosition.x = Mathf.Lerp(reelStartX, reelTargetX, Mathf.SmoothStep(0f, 1f, centerProgress));
             reelPosition.y = Mathf.MoveTowards(reelPosition.y, reelTargetY, reelSpeed * Time.fixedDeltaTime);
             Body.MovePosition(reelPosition);
         }
@@ -83,14 +90,20 @@ namespace Fishapocalypse.Fishing
             IsDescending = true;
         }
 
-        public void BeginReel(float speed, float targetSurfaceY)
+        public void BeginReel(float speed, Vector2 surfacePosition, float centerDuration)
         {
             FindAndCacheHookVisual();
             IsDescending = false;
             IsReeling = true;
             steering = 0f;
             reelSpeed = Mathf.Max(0.01f, speed);
-            reelTargetY = targetSurfaceY;
+            reelTargetY = surfacePosition.y;
+            reelTargetX = surfacePosition.x;
+            reelStartX = Body.position.x;
+            reelElapsed = 0f;
+            // Finish centering before reaching the surface, including very shallow reels.
+            float remainingTravelTime = Mathf.Max(0f, reelTargetY - Body.position.y) / reelSpeed;
+            reelCenterDuration = Mathf.Min(Mathf.Max(0f, centerDuration), remainingTravelTime);
             Body.linearVelocity = Vector2.zero;
             Body.angularVelocity = 0f;
 
@@ -103,6 +116,7 @@ namespace Fishapocalypse.Fishing
         public void CompleteReel()
         {
             Vector2 position = Body.position;
+            position.x = reelTargetX;
             position.y = reelTargetY;
             Body.position = position;
             StopMovement();

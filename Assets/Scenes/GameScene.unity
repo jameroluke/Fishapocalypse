@@ -3414,6 +3414,7 @@ MonoBehaviour:
   runController: {fileID: 1953365928}
   verticalLookAhead: 1.5
   smoothTime: 0.2
+  reelTransitionDuration: 0.35
   tensionShakeMagnitude: 0.06
   tensionShakeFrequency: 22
 --- !u!1 &565239697

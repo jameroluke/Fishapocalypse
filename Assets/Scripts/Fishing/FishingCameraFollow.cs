@@ -10,6 +10,8 @@ namespace Fishapocalypse.Fishing
         [Tooltip("Distance in metres to look below the grapple. Positive values frame the grapple above center, revealing more water ahead.")]
         [SerializeField, Min(0f)] private float verticalLookAhead = 1.5f;
         [SerializeField, Min(0.01f)] private float smoothTime = 0.2f;
+        [Tooltip("Seconds to ease from the current framing into centered reel follow. Zero centers immediately.")]
+        [SerializeField, Min(0f)] private float reelTransitionDuration = 0.35f;
         [SerializeField, Min(0f)] private float tensionShakeMagnitude = 0.06f;
         [SerializeField, Min(0.01f)] private float tensionShakeFrequency = 22f;
 
@@ -21,6 +23,9 @@ namespace Fishapocalypse.Fishing
         private Vector3 preShootoutPosition;
         private float shootoutVelocity;
         private Action restoreCompleted;
+        private bool wasReeling;
+        private Vector2 reelStartOffset;
+        private float reelTransitionElapsed;
 
         public bool IsTensionShakeActive =>
             runController != null &&
@@ -41,6 +46,7 @@ namespace Fishapocalypse.Fishing
         {
             if (IsShootoutMode || IsRestoringShootout)
             {
+                wasReeling = false;
                 UpdateShootoutCamera();
                 return;
             }
@@ -51,11 +57,25 @@ namespace Fishapocalypse.Fishing
             }
 
             bool isReeling = runController != null && runController.Phase == FishingPhase.Reeling;
+            Vector2 reelOffset = Vector2.zero;
             if (isReeling)
             {
-                // Follow the rendered (interpolated) grapple without lag at fast reel speeds.
-                // The surface clamp and downward look-ahead only apply during descent.
-                smoothedY = target.position.y;
+                if (!wasReeling)
+                {
+                    reelStartOffset = (Vector2)(transform.position - target.position) - currentShakeOffset;
+                    reelTransitionElapsed = 0f;
+                }
+                else
+                {
+                    reelTransitionElapsed += Time.deltaTime;
+                }
+
+                // Tween only the framing offset, so a fast-moving grapple never outruns follow.
+                float progress = reelTransitionDuration > 0f
+                    ? Mathf.Clamp01(reelTransitionElapsed / reelTransitionDuration)
+                    : 1f;
+                reelOffset = Vector2.Lerp(reelStartOffset, Vector2.zero, Mathf.SmoothStep(0f, 1f, progress));
+                smoothedY = target.position.y + reelOffset.y;
                 verticalVelocity = 0f;
             }
             else
@@ -65,6 +85,7 @@ namespace Fishapocalypse.Fishing
                 smoothedY = Mathf.SmoothDamp(smoothedY, desiredY, ref verticalVelocity, smoothTime);
             }
 
+            wasReeling = isReeling;
             currentShakeOffset = Vector2.zero;
             if (IsTensionShakeActive)
             {
@@ -75,7 +96,7 @@ namespace Fishapocalypse.Fishing
             }
 
             Vector3 position = surfaceCameraPosition;
-            if (isReeling) position.x = target.position.x;
+            if (isReeling) position.x = target.position.x + reelOffset.x;
             position.x += currentShakeOffset.x;
             position.y = smoothedY + currentShakeOffset.y;
             transform.position = position;
@@ -147,6 +168,9 @@ namespace Fishapocalypse.Fishing
 
         private void CaptureSurfaceCameraPosition()
         {
+            wasReeling = false;
+            reelTransitionElapsed = 0f;
+            reelStartOffset = Vector2.zero;
             surfaceCameraPosition = transform.position;
             smoothedY = surfaceCameraPosition.y;
             verticalVelocity = 0f;

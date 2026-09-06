@@ -9,6 +9,8 @@ namespace Fishapocalypse.Fishing
         [SerializeField, Min(1f)] private float maxLineDepth = 300f;
         [SerializeField, Min(0.01f)] private float lineSpeed = 1.5f;
         [SerializeField, Min(0.01f)] private float reelSpeedMultiplier = 2.5f;
+        [Tooltip("Seconds to ease the hook beneath the surface anchor when reeling starts. Short reels finish centering by the surface.")]
+        [SerializeField, Min(0f)] private float reelCenterDuration = 0.35f;
         [SerializeField, Min(0f)] private float horizontalSpeed = 6f;
         [SerializeField, Min(0.5f)] private float horizontalLimit = 7.2f;
 
@@ -39,6 +41,7 @@ namespace Fishapocalypse.Fishing
         public float LineSpeed => lineSpeed;
         public float ReelSpeedMultiplier => reelSpeedMultiplier;
         public float ReelSpeed => lineSpeed * reelSpeedMultiplier;
+        public float ReelCenterDuration => reelCenterDuration;
         public float HorizontalSpeed => horizontalSpeed;
         public float HorizontalLimit => horizontalLimit;
         public int HookCapacity => hookCapacity;

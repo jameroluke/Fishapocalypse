@@ -311,7 +311,7 @@ namespace Fishapocalypse.Fishing
             if (Phase != FishingPhase.Descending) return false;
 
             ReelReason = reason;
-            hookMotor.BeginReel(config.ReelSpeed, surfaceY);
+            hookMotor.BeginReel(config.ReelSpeed, new Vector2(surfaceAnchor.position.x, surfaceY), config.ReelCenterDuration);
             for (int i = 0; i < caughtItems.Count; i++) caughtItems[i]?.BeginReelPresentation();
             Phase = FishingPhase.Reeling;
             PhaseChanged?.Invoke(Phase);

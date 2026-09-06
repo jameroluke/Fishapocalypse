@@ -94,7 +94,7 @@ namespace Fishapocalypse.Tests.PlayMode
             yield return new WaitForSeconds(0.35f);
 
             float expectedDistance = config.LineSpeed * config.ReelSpeedMultiplier * Time.fixedDeltaTime;
-            Assert.That(motor.Body.position.x, Is.EqualTo(reelStart.x).Within(0.001f));
+            Assert.That(motor.Body.position.x, Is.Zero.Within(0.001f));
             Assert.That(motor.Body.position.y, Is.GreaterThan(reelStart.y + expectedDistance));
             Assert.That(fish.transform.parent, Is.EqualTo(catchAnchor));
             Assert.That(trash.transform.parent, Is.EqualTo(catchAnchor));
@@ -164,6 +164,7 @@ namespace Fishapocalypse.Tests.PlayMode
             yield return null;
 
             Assert.That(controller.Phase, Is.EqualTo(FishingPhase.SurfaceLaunch));
+            Assert.That(motor.Body.position.x, Is.Zero.Within(0.0001f));
             Assert.That(motor.Body.position.y, Is.EqualTo(3f).Within(0.0001f));
             Assert.That(controller.CurrentDepth, Is.Zero.Within(0.0001f));
             Assert.That(motor.IsDescending, Is.False);
@@ -258,6 +259,7 @@ namespace Fishapocalypse.Tests.PlayMode
             camera.orthographic = true;
             camera.orthographicSize = 5f;
             FishingCameraFollow follow = cameraObject.AddComponent<FishingCameraFollow>();
+            JsonUtility.FromJsonOverwrite("{\"reelTransitionDuration\":0.0}", follow);
             follow.Configure(motor.transform, controller);
             Assert.That(controller.TryCast(), Is.True);
             motor.Body.position = new Vector2(config.HorizontalLimit, -40f);
@@ -284,6 +286,92 @@ namespace Fishapocalypse.Tests.PlayMode
             Vector3 nearSurface = camera.WorldToViewportPoint(motor.transform.position);
             Assert.That(nearSurface.x, Is.EqualTo(0.5f).Within(0.01f));
             Assert.That(nearSurface.y, Is.EqualTo(0.5f).Within(0.01f));
+        }
+
+        [UnityTest]
+        public IEnumerator ReelTransitionEasesOffsetWhileFollowingFastGrapple()
+        {
+            JsonUtility.FromJsonOverwrite("{\"lineSpeed\":3.0,\"reelSpeedMultiplier\":10.0}", config);
+            FishingRunController controller = CreateConfiguredController(out FishingHookMotor motor, out _, out _);
+            GameObject cameraObject = new GameObject("Tween Camera");
+            cameraObject.transform.SetParent(testRoot.transform);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 5f;
+            FishingCameraFollow follow = cameraObject.AddComponent<FishingCameraFollow>();
+            JsonUtility.FromJsonOverwrite("{\"reelTransitionDuration\":0.35,\"tensionShakeMagnitude\":0.0}", follow);
+            Assert.That(controller.TryCast(), Is.True);
+            motor.Body.position = new Vector2(2f, -60f);
+            yield return new WaitForFixedUpdate();
+            cameraObject.transform.position = motor.transform.position + new Vector3(-2f, -1.5f, -10f);
+            follow.Configure(motor.transform, controller);
+            Vector3 startPosition = cameraObject.transform.position;
+            GameObject obstacle = new GameObject("Tween Reel Trigger");
+            obstacle.transform.SetParent(testRoot.transform);
+            Assert.That(controller.HitHardObstacle(obstacle.AddComponent<FishingHardObstacle>()), Is.True);
+            follow.SendMessage("LateUpdate");
+            Assert.That(Vector3.Distance(cameraObject.transform.position, startPosition), Is.LessThan(0.001f),
+                "Entering reel follow should preserve the current framing, not snap to center.");
+
+            float previousOffset = 2f;
+            float elapsed = 0f;
+            while (elapsed < 0.45f)
+            {
+                yield return new WaitForEndOfFrame();
+                elapsed += Time.deltaTime;
+                float offset = Mathf.Abs(cameraObject.transform.position.x - motor.transform.position.x);
+                Assert.That(offset, Is.LessThanOrEqualTo(previousOffset + 0.001f));
+                previousOffset = offset;
+                Vector3 viewport = camera.WorldToViewportPoint(motor.transform.position);
+                Assert.That(viewport.x, Is.InRange(0.1f, 0.9f));
+                Assert.That(viewport.y, Is.InRange(0.1f, 0.9f));
+            }
+
+            Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Reeling));
+            Vector3 centered = camera.WorldToViewportPoint(motor.transform.position);
+            Assert.That(centered.x, Is.EqualTo(0.5f).Within(0.001f));
+            Assert.That(centered.y, Is.EqualTo(0.5f).Within(0.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator ReelFromEitherSideCentersOnOffsetAnchorAndStraightensRenderedLine()
+        {
+            FishingRunController controller = CreateConfiguredController(out FishingHookMotor motor, out _, out _);
+            Transform surface = testRoot.transform.Find("Surface Anchor");
+            surface.position = new Vector3(1.5f, 3f, 0f);
+            GameObject lineObject = new GameObject("Test Fishing Line");
+            lineObject.transform.SetParent(testRoot.transform);
+            FishingLineView lineView = lineObject.AddComponent<FishingLineView>();
+            lineView.Configure(surface, motor.transform);
+            LineRenderer line = lineObject.GetComponent<LineRenderer>();
+            GameObject obstacleObject = new GameObject("Centering Trigger");
+            obstacleObject.transform.SetParent(testRoot.transform);
+            FishingHardObstacle obstacle = obstacleObject.AddComponent<FishingHardObstacle>();
+
+            foreach (float startX in new[] { -config.HorizontalLimit, config.HorizontalLimit })
+            {
+                controller.PrepareRun();
+                Assert.That(controller.TryCast(), Is.True);
+                motor.Body.position = new Vector2(startX, -30f);
+                Assert.That(controller.HitHardObstacle(obstacle), Is.True);
+                Assert.That(motor.Body.position.x, Is.EqualTo(startX), "Entering reel must not teleport the hook.");
+                float previousDistance = Mathf.Abs(startX - surface.position.x);
+                float startY = motor.Body.position.y;
+                int steps = Mathf.CeilToInt(config.ReelCenterDuration / Time.fixedDeltaTime) + 2;
+                for (int step = 0; step < steps; step++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    float distance = Mathf.Abs(motor.Body.position.x - surface.position.x);
+                    Assert.That(distance, Is.LessThanOrEqualTo(previousDistance + 0.001f));
+                    previousDistance = distance;
+                }
+
+                Assert.That(motor.Body.position.x, Is.EqualTo(surface.position.x).Within(0.001f));
+                Assert.That(motor.Body.position.y, Is.EqualTo(startY + steps * config.ReelSpeed * Time.fixedDeltaTime).Within(0.001f));
+                yield return new WaitForEndOfFrame();
+                Assert.That(line.GetPosition(1).x, Is.EqualTo(line.GetPosition(0).x).Within(0.001f));
+                Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Reeling));
+            }
         }
 
         private FishingRunController CreateConfiguredController(
