@@ -48,6 +48,8 @@ namespace Fishapocalypse.Fishing
 
         [Header("Layout")]
         [SerializeField, Min(0f)] private float initialSpawnDepth = 1.5f;
+        [Tooltip("Minimum depth in metres below the grapple's starting surface for soft hazards and hard obstacle spawn positions. Fish are unaffected. Zero disables the starting clear zone.")]
+        [SerializeField, Min(0f)] private float obstacleStartDistance = 8f;
         [SerializeField, Min(MinimumSpacing)] private float minimumVerticalSpacing = 1.25f;
         [SerializeField, Min(MinimumSpacing)] private float maximumVerticalSpacing = 2.25f;
         [SerializeField, Min(0f)] private float horizontalPadding = 0.75f;
@@ -455,6 +457,13 @@ namespace Fishapocalypse.Fishing
                 mirrorFish &&
                 random.NextDouble() < fishMirrorProbability;
 
+            // Keep the opening clear on every run, including look-ahead generation.
+            // Consume the row's random choices before skipping it, as for recycled rows.
+            if (category != EncounterCategory.Fish && depth < obstacleStartDistance)
+            {
+                return;
+            }
+
             GameObject instance = selectedPool.Pool.Get();
             PooledEncounter encounter = encountersByObject[instance];
             Transform instanceTransform = instance.transform;
@@ -722,6 +731,7 @@ namespace Fishapocalypse.Fishing
         private void ValidateSettings()
         {
             initialSpawnDepth = Mathf.Max(0f, initialSpawnDepth);
+            obstacleStartDistance = Mathf.Max(0f, obstacleStartDistance);
             minimumVerticalSpacing = Mathf.Max(MinimumSpacing, minimumVerticalSpacing);
             maximumVerticalSpacing = Mathf.Max(MinimumSpacing, maximumVerticalSpacing);
             OrderRange(ref minimumVerticalSpacing, ref maximumVerticalSpacing);

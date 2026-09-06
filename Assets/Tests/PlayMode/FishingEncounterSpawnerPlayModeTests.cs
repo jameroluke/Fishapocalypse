@@ -38,6 +38,7 @@ namespace Fishapocalypse.Tests.PlayMode
                 config);
             const string settings =
                 "{\"initialSpawnDepth\":1.0," +
+                "\"obstacleStartDistance\":8.0," +
                 "\"minimumVerticalSpacing\":1.0,\"maximumVerticalSpacing\":1.0," +
                 "\"horizontalPadding\":0.5," +
                 "\"fishWeight\":1.0,\"softHazardWeight\":0.0,\"hardObstacleWeight\":0.0," +
@@ -88,6 +89,65 @@ namespace Fishapocalypse.Tests.PlayMode
 
             depths.Sort();
             Assert.That(depths, Is.EqualTo(new[] { 1f, 2f, 3f, 4f, 5f }).Within(0.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator ObstacleStartDistanceKeepsBothHazardTypesClearAcrossStreamingAndNewCasts()
+        {
+            JsonUtility.FromJsonOverwrite(
+                "{\"maxLineDepth\":30.0,\"lineSpeed\":0.01,\"horizontalLimit\":3.0}",
+                config);
+            const string settings =
+                "{\"initialSpawnDepth\":1.0,\"obstacleStartDistance\":8.0," +
+                "\"minimumVerticalSpacing\":1.0,\"maximumVerticalSpacing\":1.0," +
+                "\"fishWeight\":0.0,\"softHazardWeight\":1.0,\"hardObstacleWeight\":1.0," +
+                "\"lookAheadDistance\":4.0,\"recycleBehindDistance\":100.0}";
+            FishingEncounterSpawner spawner = CreateSpawnerRig(
+                "Obstacle Clearance Rig",
+                settings,
+                24681357,
+                out FishingRunController controller,
+                out FishingHookMotor motor,
+                out Transform encounterRoot);
+
+            Assert.That(controller.TryCast(), Is.True);
+            yield return null;
+
+            Assert.That(spawner.ActiveEncounterCount, Is.Zero);
+            Assert.That(spawner.SpawnedEncounterCount, Is.Zero);
+
+            motor.Body.position = new Vector2(0f, -20f);
+            yield return null;
+
+            FishingCollectible[] softHazards =
+                encounterRoot.GetComponentsInChildren<FishingCollectible>(false);
+            FishingHardObstacle[] hardObstacles =
+                encounterRoot.GetComponentsInChildren<FishingHardObstacle>(false);
+            Assert.That(softHazards, Is.Not.Empty);
+            Assert.That(hardObstacles, Is.Not.Empty);
+            Assert.That(spawner.SpawnedEncounterCount, Is.EqualTo(17),
+                "Only rows at depths 8 through 24 should spawn obstacles.");
+            List<float> depths = new List<float>();
+            foreach (FishingCollectible hazard in softHazards)
+            {
+                Assert.That(hazard.Kind, Is.EqualTo(FishingCollectibleKind.SoftHazard));
+                depths.Add(-hazard.transform.position.y);
+            }
+            foreach (FishingHardObstacle obstacle in hardObstacles)
+            {
+                depths.Add(-obstacle.transform.position.y);
+            }
+            Assert.That(depths, Has.All.GreaterThanOrEqualTo(8f));
+            Assert.That(depths, Does.Contain(8f),
+                "The first eligible row is exactly the configured start distance.");
+
+            controller.PrepareRun();
+            yield return null;
+            Assert.That(spawner.ActiveEncounterCount, Is.Zero);
+            Assert.That(controller.TryCast(), Is.True);
+            yield return null;
+            Assert.That(spawner.ActiveEncounterCount, Is.Zero);
+            Assert.That(spawner.SpawnedEncounterCount, Is.Zero);
         }
 
         [UnityTest]
@@ -328,6 +388,7 @@ namespace Fishapocalypse.Tests.PlayMode
             FishingEncounterSpawner spawner = rigRoot.AddComponent<FishingEncounterSpawner>();
             JsonUtility.FromJsonOverwrite(
                 "{\"initialSpawnDepth\":-1.0," +
+                "\"obstacleStartDistance\":-8.0," +
                 "\"minimumVerticalSpacing\":4.0,\"maximumVerticalSpacing\":-2.0," +
                 "\"horizontalPadding\":100.0," +
                 "\"fishWeight\":-1.0,\"softHazardWeight\":-2.0,\"hardObstacleWeight\":-3.0," +
@@ -344,6 +405,7 @@ namespace Fishapocalypse.Tests.PlayMode
             spawner.SendMessage("OnValidate", SendMessageOptions.RequireReceiver);
 
             Assert.That(GetSerializedField<float>(spawner, "initialSpawnDepth"), Is.GreaterThanOrEqualTo(0f));
+            Assert.That(GetSerializedField<float>(spawner, "obstacleStartDistance"), Is.Zero);
             AssertOrderedNonNegativeRange(spawner, "minimumVerticalSpacing", "maximumVerticalSpacing");
             AssertOrderedRange(spawner, "minimumFishRotation", "maximumFishRotation");
             AssertOrderedRange(spawner, "minimumSoftHazardRotation", "maximumSoftHazardRotation");
@@ -393,6 +455,7 @@ namespace Fishapocalypse.Tests.PlayMode
             FishingHardObstacle hardObstaclePrefab = CreateHardObstacleTemplate(rigRoot.transform);
 
             FishingEncounterSpawner spawner = rigRoot.AddComponent<FishingEncounterSpawner>();
+            JsonUtility.FromJsonOverwrite("{\"obstacleStartDistance\":0.0}", spawner);
             JsonUtility.FromJsonOverwrite(serializedSettings, spawner);
             spawner.Configure(
                 controller,
