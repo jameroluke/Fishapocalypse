@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Fishapocalypse.Fishing
+{
+    [DefaultExecutionOrder(-1000)]
+    [DisallowMultipleComponent]
+    public sealed class FishingEconomyController : MonoBehaviour
+    {
+        [SerializeField] private FishingEconomyCatalog catalog;
+        [SerializeField] private string saveKeyPrefix = "Fishapocalypse.Fishing.Economy";
+
+        private FishingWalletService wallet;
+
+        public event Action<FishingCurrencyTransaction> TransactionCommitted;
+        public event Action<int> WalletBalanceChanged;
+        public event Action OwnershipChanged;
+
+        public FishingEconomyCatalog Catalog => catalog;
+        public bool IsReady => wallet != null;
+        public int WalletBalance => wallet != null ? wallet.WalletBalance : 0;
+        public string LastSettledRunId => wallet != null ? wallet.LastSettledRunId : string.Empty;
+        public IReadOnlyList<FishingEconomyProduct> Products => catalog != null
+            ? catalog.Products
+            : Array.Empty<FishingEconomyProduct>();
+
+        private void Awake()
+        {
+            Initialize(catalog, new PlayerPrefsFishingSaveStore(saveKeyPrefix));
+        }
+
+        public bool Initialize(FishingEconomyCatalog economyCatalog, IFishingSaveStore saveStore)
+        {
+            if (wallet != null) return true;
+            catalog = economyCatalog;
+            string catalogError = "Catalog is missing.";
+            if (catalog == null || !catalog.TryValidate(out catalogError))
+            {
+                Debug.LogError($"Fishing economy catalog is invalid: {catalogError}", this);
+                return false;
+            }
+
+            try
+            {
+                FishingSaveRepository repository = new FishingSaveRepository(saveStore, catalog);
+                wallet = new FishingWalletService(catalog, repository);
+                wallet.TransactionCommitted += OnTransactionCommitted;
+
+                wallet.WalletBalanceChanged += OnWalletBalanceChanged;
+                wallet.OwnershipChanged += OnOwnershipChanged;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"Fishing economy failed to initialize: {exception.Message}", this);
+                wallet = null;
+                return false;
+            }
+        }
+
+        public FishingRuntimeStats ResolveRuntimeStats(FishingRunConfig runConfig)
+        {
+            float maxDepth = runConfig != null ? runConfig.MaxLineDepth : 300f;
+            int hookCapacity = runConfig != null ? runConfig.HookCapacity : 10;
+            int pistolDamage = 1;
+            float reloadTime = 1f;
+            if (wallet != null)
+            {
+                if (catalog.TryGetTierEffect(FishingProductKind.LineDepth, wallet.LineDepthTier, out float depth))
+                    maxDepth = depth;
+                if (catalog.TryGetTierEffect(FishingProductKind.HookCapacity, wallet.HookCapacityTier, out float capacity))
+                    hookCapacity = Mathf.Max(1, Mathf.RoundToInt(capacity));
+                if (catalog.TryGetTierEffect(FishingProductKind.PistolDamage, wallet.PistolDamageTier, out float damage))
+                    pistolDamage = Mathf.Max(1, Mathf.RoundToInt(damage));
+                if (catalog.TryGetTierEffect(FishingProductKind.PistolReloadTime, wallet.PistolReloadTier, out float reload))
+                    reloadTime = Mathf.Max(0.01f, reload);
+            }
+            return new FishingRuntimeStats(maxDepth, hookCapacity, pistolDamage, reloadTime);
+        }
+
+        public bool CanAfford(int price) => wallet != null && wallet.CanAfford(price);
+        public bool IsProductOwned(FishingEconomyProduct product) => wallet != null && wallet.IsProductOwned(product);
+        public bool HasPrerequisite(FishingEconomyProduct product) => wallet != null && wallet.HasPrerequisite(product);
+
+        public FishingSettlementResult TrySettle(FishingRunSummary summary, int payoutMultiplier = 1)
+        {
+            return wallet != null
+                ? wallet.TrySettle(summary, payoutMultiplier)
+                : FishingSettlementResult.Rejected(FishingEconomyFailure.InvalidState,
+                    "The Fish Bucks wallet is not ready.", 0);
+        }
+
+        public FishingPurchaseResult TryPurchase(string productId)
+        {
+            return wallet != null
+                ? wallet.TryPurchase(productId)
+                : FishingPurchaseResult.Rejected(FishingEconomyFailure.InvalidState,
+                    "The Fish Bucks wallet is not ready.", productId, 0);
+        }
+
+        private void OnDestroy()
+        {
+            if (wallet == null) return;
+            wallet.TransactionCommitted -= OnTransactionCommitted;
+            wallet.WalletBalanceChanged -= OnWalletBalanceChanged;
+            wallet.OwnershipChanged -= OnOwnershipChanged;
+        }
+
+        private void OnWalletBalanceChanged(int balance) => WalletBalanceChanged?.Invoke(balance);
+        private void OnOwnershipChanged() => OwnershipChanged?.Invoke();
+    
+
+        private void OnTransactionCommitted(FishingCurrencyTransaction transaction)
+        {
+            Debug.Log(
+                $"Fish Bucks {transaction.Reason}: reference={transaction.ReferenceId}, " +
+                $"source={transaction.SourceId}, requested={transaction.RequestedAmount}, " +
+                $"applied={transaction.AppliedAmount}, balance={transaction.ResultingBalance}.",
+                this);
+
+            Action<FishingCurrencyTransaction> handlers = TransactionCommitted;
+            if (handlers == null) return;
+            foreach (Action<FishingCurrencyTransaction> handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    handler(transaction);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception, this);
+                }
+            }
+        }
+}
+}

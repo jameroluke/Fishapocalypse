@@ -6,6 +6,7 @@ namespace Fishapocalypse.Fishing
         Descending,
         Reeling,
         SurfaceLaunch,
-        AirborneShootout
+        AirborneShootout,
+        Results
     }
 }

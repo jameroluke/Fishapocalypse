@@ -1,0 +1,341 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Fishapocalypse.Fishing
+{
+    [DisallowMultipleComponent]
+    public sealed class FishingEconomyHud : MonoBehaviour
+    {
+        [Header("Controllers")]
+        [SerializeField] private FishingRunController runController;
+        [SerializeField] private FishingAirborneShootoutController shootoutController;
+        [SerializeField] private FishingEconomyController economyController;
+        [SerializeField] private Camera worldCamera;
+
+        [Header("In-Run")]
+        [SerializeField] private Text runBalanceLabel;
+        [SerializeField] private CanvasGroup transactionFeedback;
+        [SerializeField] private Text transactionFeedbackLabel;
+
+        [Header("Results")]
+        [SerializeField] private GameObject resultsPanel;
+        [SerializeField] private Text rewardsLabel;
+        [SerializeField] private Text penaltiesLabel;
+        [SerializeField] private Text finalBalanceLabel;
+        [SerializeField] private Text multiplierLabel;
+        [SerializeField] private Text settledPayoutLabel;
+        [SerializeField] private Text resultsStatusLabel;
+        [SerializeField] private Button settleButton;
+        [SerializeField] private Button nextRunButton;
+        [SerializeField] private Button openShopButton;
+        [SerializeField] private Button resultsShopButton;
+
+
+        [Header("Harbor Shop")]
+        [SerializeField] private GameObject shopPanel;
+        [SerializeField] private Text walletBalanceLabel;
+        [SerializeField] private Text shopStatusLabel;
+        [SerializeField] private RectTransform shopContent;
+        [SerializeField] private Button closeShopButton;
+
+        private readonly List<FishingShopProductRow> productRows = new List<FishingShopProductRow>();
+        private FishingRunSummary currentSummary;
+        private Coroutine feedbackRoutine;
+        private int payoutMultiplier = 1;
+        private bool settlementStarted;
+        private bool settled;
+
+        private void Awake()
+        {
+            if (runController == null) runController = FindFirstObjectByType<FishingRunController>();
+            if (economyController == null && runController != null)
+                economyController = runController.EconomyController;
+            if (shootoutController == null && runController != null)
+                shootoutController = runController.GetComponent<FishingAirborneShootoutController>();
+            if (worldCamera == null) worldCamera = Camera.main;
+
+            settleButton?.onClick.AddListener(OnSettleClicked);
+            nextRunButton?.onClick.AddListener(OnNextRunClicked);
+            openShopButton?.onClick.AddListener(OnOpenShopClicked);
+            resultsShopButton?.onClick.AddListener(OnOpenShopClicked);
+
+            closeShopButton?.onClick.AddListener(OnCloseShopClicked);
+            if (resultsPanel != null) resultsPanel.SetActive(false);
+            if (shopPanel != null) shopPanel.SetActive(false);
+            SetFeedbackVisible(false);
+        }
+
+        private void OnEnable()
+        {
+            if (runController != null)
+            {
+                runController.RegisterResultsPresenter();
+                runController.RunBalanceChanged += OnRunBalanceChanged;
+                runController.RunFinalized += OnRunFinalized;
+                runController.PhaseChanged += OnPhaseChanged;
+            }
+            if (shootoutController != null)
+                shootoutController.CurrencyFeedbackRequested += OnCurrencyFeedbackRequested;
+            if (economyController != null)
+            {
+                economyController.WalletBalanceChanged += OnWalletBalanceChanged;
+                economyController.OwnershipChanged += OnOwnershipChanged;
+            }
+
+            BindProductRows();
+            RefreshRunBalance(runController != null ? runController.RunCash : 0);
+            RefreshWalletAndShop();
+            RefreshNavigation();
+        }
+
+        private void OnDisable()
+        {
+            if (runController != null)
+            {
+                runController.UnregisterResultsPresenter();
+                runController.RunBalanceChanged -= OnRunBalanceChanged;
+                runController.RunFinalized -= OnRunFinalized;
+                runController.PhaseChanged -= OnPhaseChanged;
+            }
+            if (shootoutController != null)
+                shootoutController.CurrencyFeedbackRequested -= OnCurrencyFeedbackRequested;
+            if (economyController != null)
+            {
+                economyController.WalletBalanceChanged -= OnWalletBalanceChanged;
+                economyController.OwnershipChanged -= OnOwnershipChanged;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            settleButton?.onClick.RemoveListener(OnSettleClicked);
+            nextRunButton?.onClick.RemoveListener(OnNextRunClicked);
+            openShopButton?.onClick.RemoveListener(OnOpenShopClicked);
+            resultsShopButton?.onClick.RemoveListener(OnOpenShopClicked);
+
+            closeShopButton?.onClick.RemoveListener(OnCloseShopClicked);
+        }
+
+        public bool TryApplyValidatedDoublePayout()
+        {
+            if (currentSummary == null || settlementStarted || settled || payoutMultiplier == 2) return false;
+            payoutMultiplier = 2;
+            RefreshResultsValues();
+            return true;
+        }
+
+        private void OnRunBalanceChanged(FishingRunBalanceChangedEvent balanceEvent)
+        {
+            RefreshRunBalance(balanceEvent.Balance);
+        }
+
+        private void OnRunFinalized(FishingRunSummary summary)
+        {
+            currentSummary = summary;
+            payoutMultiplier = 1;
+            settlementStarted = false;
+            settled = false;
+            if (resultsPanel != null) resultsPanel.SetActive(true);
+            if (shopPanel != null) shopPanel.SetActive(false);
+            if (resultsStatusLabel != null) resultsStatusLabel.text = "Review payout, then settle to your wallet.";
+            RefreshResultsValues();
+            RefreshNavigation();
+        }
+
+        private void OnPhaseChanged(FishingPhase phase)
+        {
+            RefreshNavigation();
+        }
+
+        private void OnCurrencyFeedbackRequested(
+            FishingCollectible target,
+            FishingCurrencyTransaction transaction)
+        {
+            if (transactionFeedbackLabel == null || transaction == null) return;
+            if (feedbackRoutine != null) StopCoroutine(feedbackRoutine);
+
+            if (transaction.WasProtected)
+            {
+                transactionFeedbackLabel.text = "PENALTY PROTECTED";
+                transactionFeedbackLabel.color = new Color(0.35f, 0.9f, 1f);
+            }
+            else
+            {
+                transactionFeedbackLabel.text = FishingCurrencyFormatter.FormatSigned(transaction.AppliedAmount);
+                transactionFeedbackLabel.color = transaction.Reason ==
+                    FishingCurrencyTransactionReason.SoftHazardPenalty
+                        ? new Color(1f, 0.35f, 0.3f)
+                        : new Color(0.35f, 1f, 0.5f);
+            }
+
+            if (target != null && transactionFeedbackLabel.rectTransform != null)
+            {
+                Camera camera = worldCamera != null ? worldCamera : Camera.main;
+                transactionFeedbackLabel.rectTransform.position =
+                    RectTransformUtility.WorldToScreenPoint(camera, target.transform.position);
+            }
+            feedbackRoutine = StartCoroutine(ShowFeedback());
+        }
+
+        private IEnumerator ShowFeedback()
+        {
+            SetFeedbackVisible(true);
+            yield return new WaitForSecondsRealtime(0.8f);
+            SetFeedbackVisible(false);
+            feedbackRoutine = null;
+        }
+
+        private void OnSettleClicked()
+        {
+            if (settlementStarted || settled || currentSummary == null || economyController == null) return;
+            settlementStarted = true;
+            RefreshNavigation();
+            if (resultsStatusLabel != null) resultsStatusLabel.text = "Saving payout...";
+
+            FishingSettlementResult result = economyController.TrySettle(currentSummary, payoutMultiplier);
+            if (result.Succeeded)
+            {
+                settled = true;
+                if (resultsStatusLabel != null)
+                    resultsStatusLabel.text = $"Settled {FishingCurrencyFormatter.Format(result.SettledPayout)}. Wallet: " +
+                        FishingCurrencyFormatter.Format(result.WalletBalance);
+            }
+            else
+            {
+                settlementStarted = false;
+                if (resultsStatusLabel != null)
+                    resultsStatusLabel.text = $"Settlement failed: {result.Message} Safe to retry.";
+            }
+            RefreshNavigation();
+        }
+
+        private void OnNextRunClicked()
+        {
+            if (!settled || runController == null) return;
+            currentSummary = null;
+            settled = false;
+            settlementStarted = false;
+            payoutMultiplier = 1;
+            if (resultsPanel != null) resultsPanel.SetActive(false);
+            if (shopPanel != null) shopPanel.SetActive(false);
+            runController.PrepareRun();
+        }
+
+        private void OnOpenShopClicked()
+        {
+            if (runController != null && runController.Phase == FishingPhase.Results && !settled) return;
+            if (shopPanel != null) shopPanel.SetActive(true);
+            if (shopStatusLabel != null) shopStatusLabel.text = string.Empty;
+            RefreshWalletAndShop();
+            RefreshNavigation();
+        }
+
+        private void OnCloseShopClicked()
+        {
+            if (shopPanel != null) shopPanel.SetActive(false);
+            RefreshNavigation();
+        }
+
+        private void OnWalletBalanceChanged(int balance)
+        {
+            RefreshWalletAndShop();
+        }
+
+        private void OnOwnershipChanged()
+        {
+            RefreshWalletAndShop();
+        }
+
+        private void OnPurchaseCompleted(FishingPurchaseResult result)
+        {
+            if (shopStatusLabel == null) return;
+            shopStatusLabel.text = result.Succeeded
+                ? $"Purchased {result.ProductId}. Wallet: {FishingCurrencyFormatter.Format(result.WalletBalance)}"
+                : $"Purchase failed: {result.Message}";
+        }
+
+        private void BindProductRows()
+        {
+            productRows.Clear();
+            if (shopContent == null || economyController == null || economyController.Catalog == null) return;
+            shopContent.GetComponentsInChildren(true, productRows);
+            for (int i = 0; i < productRows.Count; i++)
+            {
+                FishingShopProductRow row = productRows[i];
+                if (!economyController.Catalog.TryGetProduct(row.ProductId, out FishingEconomyProduct product))
+                {
+                    Debug.LogError($"Harbor Shop row references unknown product '{row.ProductId}'.", row);
+                    continue;
+                }
+                row.Bind(economyController, product, OnPurchaseCompleted);
+            }
+        }
+
+        private void RefreshRunBalance(int balance)
+        {
+            if (runBalanceLabel != null) runBalanceLabel.text = FishingCurrencyFormatter.Format(Mathf.Max(0, balance));
+        }
+
+        private void RefreshResultsValues()
+        {
+            if (currentSummary == null) return;
+            if (rewardsLabel != null)
+                rewardsLabel.text = "FISH REWARDS     " + FishingCurrencyFormatter.Format(currentSummary.EarnedRewards);
+            if (penaltiesLabel != null)
+                penaltiesLabel.text = "HAZARD PENALTIES     -" + FishingCurrencyFormatter.Format(currentSummary.HazardPenalties);
+            if (finalBalanceLabel != null)
+                finalBalanceLabel.text = "FINAL RUN BALANCE     " + FishingCurrencyFormatter.Format(currentSummary.FinalBalance);
+            if (multiplierLabel != null) multiplierLabel.text = $"PAYOUT MULTIPLIER     x{payoutMultiplier}";
+            if (settledPayoutLabel != null)
+            {
+                try
+                {
+                    int payout = checked(currentSummary.FinalBalance * payoutMultiplier);
+                    settledPayoutLabel.text = "SETTLED PAYOUT     " + FishingCurrencyFormatter.Format(payout);
+                }
+                catch (OverflowException)
+                {
+                    settledPayoutLabel.text = "SETTLED PAYOUT     OVERFLOW";
+                }
+            }
+        }
+
+        private void RefreshWalletAndShop()
+        {
+            if (walletBalanceLabel != null)
+                walletBalanceLabel.text = "WALLET     " + FishingCurrencyFormatter.Format(
+                    economyController != null ? economyController.WalletBalance : 0);
+            for (int i = 0; i < productRows.Count; i++) productRows[i]?.Refresh();
+        }
+
+        private void RefreshNavigation()
+        {
+            if (settleButton != null)
+                settleButton.interactable = currentSummary != null && !settlementStarted && !settled;
+            if (nextRunButton != null) nextRunButton.interactable = settled;
+            if (openShopButton != null)
+            {
+                bool preDive = runController != null && runController.Phase == FishingPhase.PreDive;
+                bool shopOpen = shopPanel != null && shopPanel.activeSelf;
+                openShopButton.gameObject.SetActive(preDive && !shopOpen);
+                openShopButton.interactable = preDive && !shopOpen;
+            }
+            if (resultsShopButton != null)
+            {
+                bool shopOpen = shopPanel != null && shopPanel.activeSelf;
+                resultsShopButton.interactable = settled && !shopOpen;
+            }
+        }
+
+        private void SetFeedbackVisible(bool visible)
+        {
+            if (transactionFeedback == null) return;
+            transactionFeedback.alpha = visible ? 1f : 0f;
+            transactionFeedback.interactable = false;
+            transactionFeedback.blocksRaycasts = false;
+        }
+    }
+}

@@ -133,7 +133,7 @@ namespace Fishapocalypse.Fishing
                 GenerateThroughDepth(
                     Mathf.Min(
                         runController.CurrentDepth + lookAheadDistance,
-                        runController.Config.MaxLineDepth),
+                        runController.EffectiveMaxLineDepth),
                     runController.CurrentDepth);
             }
         }
@@ -147,7 +147,7 @@ namespace Fishapocalypse.Fishing
 
             RecyclePassedEncounters(runController.CurrentDepth);
             GenerateThroughDepth(
-                Mathf.Min(runController.CurrentDepth + lookAheadDistance, runController.Config.MaxLineDepth),
+                Mathf.Min(runController.CurrentDepth + lookAheadDistance, runController.EffectiveMaxLineDepth),
                 runController.CurrentDepth);
         }
 
@@ -209,7 +209,7 @@ namespace Fishapocalypse.Fishing
                     GenerateThroughDepth(
                         Mathf.Min(
                             runController.CurrentDepth + lookAheadDistance,
-                            runController.Config.MaxLineDepth),
+                            runController.EffectiveMaxLineDepth),
                         runController.CurrentDepth);
                 }
             }
@@ -362,7 +362,7 @@ namespace Fishapocalypse.Fishing
             }
 
             encountersByObject.Remove(instance);
-            DestroyObject(instance);
+            DestroyGeneratedObject(instance);
         }
 
         private static void Prewarm(List<PrefabPool> pools, int capacity)
@@ -394,7 +394,7 @@ namespace Fishapocalypse.Fishing
             nextSpawnDepth = initialSpawnDepth;
             SpawnedEncounterCount = 0;
             GeneratedThroughDepth = 0f;
-            IsGenerationComplete = nextSpawnDepth > runController.Config.MaxLineDepth;
+            IsGenerationComplete = nextSpawnDepth > runController.EffectiveMaxLineDepth;
 
             int seed = randomSeed;
             if (seed == 0)
@@ -413,7 +413,7 @@ namespace Fishapocalypse.Fishing
                 return;
             }
 
-            float maxDepth = runController.Config.MaxLineDepth;
+            float maxDepth = runController.EffectiveMaxLineDepth;
             float boundedTarget = Mathf.Clamp(targetDepth, 0f, maxDepth);
             float recycleThreshold = currentDepth - recycleBehindDistance;
 
@@ -691,7 +691,7 @@ namespace Fishapocalypse.Fishing
                     GenerateThroughDepth(
                         Mathf.Min(
                             runController.CurrentDepth + lookAheadDistance,
-                            runController.Config.MaxLineDepth),
+                            runController.EffectiveMaxLineDepth),
                         runController.CurrentDepth);
                     break;
                 case FishingPhase.Reeling:
@@ -781,7 +781,7 @@ namespace Fishapocalypse.Fishing
                     }
 
                     generatedObject.SetActive(false);
-                    DestroyObject(generatedObject);
+                    DestroyGeneratedObject(generatedObject);
                 }
             }
 
@@ -799,7 +799,7 @@ namespace Fishapocalypse.Fishing
             IsGenerationComplete = false;
         }
 
-        private static void DestroyObject(UnityEngine.Object target)
+        private static void DestroyGeneratedObject(UnityEngine.Object target)
         {
             if (Application.isPlaying)
             {

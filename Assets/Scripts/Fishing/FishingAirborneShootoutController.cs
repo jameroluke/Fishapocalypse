@@ -47,6 +47,9 @@ namespace Fishapocalypse.Fishing
 
         public event Action ShootoutStarted;
         public event Action ShootoutCompleted;
+        public event Action<FishingRunSummary> ShootoutFinalized;
+        public event Action<FishingCollectible, FishingCurrencyTransaction> CurrencyFeedbackRequested;
+
         public event Action<FishingCollectible> TargetChanged;
         public event Action<int> AmmunitionChanged;
 
@@ -61,7 +64,15 @@ namespace Fishapocalypse.Fishing
         public int MagazineCapacity => magazineCapacity;
         public int RemainingFishCount => unresolvedFish.Count;
         public float CurrentTargetHeightMeters => GetTargetHeightAboveSurface(CurrentTarget);
-        public float ReloadProgress => IsReloading ? 1f - reloadRemaining / reloadDuration : 0f;
+        public float ReloadProgress => IsReloading ? 1f - reloadRemaining / EffectiveReloadDuration : 0f;
+        public int EffectivePistolDamage => runController != null &&
+            runController.EconomyController != null && runController.EconomyController.IsReady
+                ? runController.EffectivePistolDamage
+                : pistolDamage;
+        public float EffectiveReloadDuration => runController != null &&
+            runController.EconomyController != null && runController.EconomyController.IsReady
+                ? runController.EffectivePistolReloadTime
+                : reloadDuration;
         public float TotalLaunchWeight { get; private set; }
         public float LastLaunchVelocityScale { get; private set; }
 
@@ -281,7 +292,7 @@ namespace Fishapocalypse.Fishing
             CurrentRounds--;
             Debug.Log($"Shot fired. Rounds remaining: {CurrentRounds}.", this);
             AmmunitionChanged?.Invoke(CurrentRounds);
-            if (CurrentRounds == 0) reloadRemaining = reloadDuration;
+            if (CurrentRounds == 0) reloadRemaining = EffectiveReloadDuration;
             RefreshHud();
         }
 
@@ -289,15 +300,26 @@ namespace Fishapocalypse.Fishing
         {
             if (collectible.Kind == FishingCollectibleKind.SoftHazard)
             {
-                Debug.Log($"Shot hit hazard: {collectible.DisplayName}. Cash penalty: {collectible.SoftHazardCashPenalty}.", collectible);
-                runController.ApplyShootoutCash(-collectible.SoftHazardCashPenalty);
+                FishingRunTransactionResult penalty = runController.ApplySoftHazardPenalty(collectible);
+                if (penalty.Succeeded)
+                {
+                    Debug.Log(
+                        $"Shot hit hazard: {collectible.DisplayName}. " +
+                        $"Requested penalty: {penalty.Transaction.RequestedAmount} FB; " +
+                        $"applied: {penalty.Transaction.AppliedAmount} FB.",
+                        collectible);
+                    CurrencyFeedbackRequested?.Invoke(collectible, penalty.Transaction);
+                }
                 return;
             }
+
             if (!unresolvedFish.Contains(collectible) ||
-                !collectible.TryApplyPistolDamage(pistolDamage, out bool eliminated)) return;
+                !collectible.TryApplyPistolDamage(EffectivePistolDamage, out bool eliminated)) return;
             Debug.Log($"Shot hit fish: {collectible.DisplayName}. Eliminated: {eliminated}.", collectible);
             if (!eliminated) return;
-            runController.ApplyShootoutCash(collectible.FishReward);
+
+            FishingRunTransactionResult reward = runController.RewardEliminatedFish(collectible);
+            if (reward.Succeeded) CurrencyFeedbackRequested?.Invoke(collectible, reward.Transaction);
             collectible.gameObject.SetActive(false);
             ResolveFish(collectible);
         }
@@ -435,8 +457,10 @@ namespace Fishapocalypse.Fishing
             completionEmitted = true;
             IsActive = false;
             IsCompleting = false;
+            FishingRunSummary summary = runController.FinalizeCurrentRun();
+            ShootoutFinalized?.Invoke(summary);
             ShootoutCompleted?.Invoke();
-            runController.PrepareRun();
+            if (!runController.HasResultsPresenter) runController.PrepareRun();
         }
 
         private void OnPointerPerformed(InputAction.CallbackContext context)

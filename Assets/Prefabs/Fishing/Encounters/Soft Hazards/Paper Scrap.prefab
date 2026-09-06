@@ -93,8 +93,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingCollectible
   kind: 1
+  contentId: paper_scrap
   displayName: Paper Scrap
   weight: 0.1
+  maxHealth: 1
+  fishReward: 0
+  softHazardCashPenalty: 50
 --- !u!120 &468759177585949673
 LineRenderer:
   serializedVersion: 3

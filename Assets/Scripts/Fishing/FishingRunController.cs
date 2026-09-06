@@ -10,9 +10,15 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private FishingHookMotor hookMotor;
         [SerializeField] private Transform surfaceAnchor;
         [SerializeField] private Transform catchAnchor;
+        [SerializeField] private FishingEconomyController economyController;
 
         private bool isPrepared;
         private float surfaceY;
+        private int nextSourceOrdinal;
+        private int resultsPresenterCount;
+        private FishingRunLedger runLedger;
+        private FishingRunSummary finalizedSummary;
+        private FishingRuntimeStats runtimeStats;
         private readonly List<FishingCollectible> caughtItems = new List<FishingCollectible>();
 
         public event Action<FishingPhase> PhaseChanged;
@@ -20,13 +26,32 @@ namespace Fishapocalypse.Fishing
         public event Action<FishingReelReason> ReelRequested;
         public event Action SurfaceLaunchRequested;
         public event Action<int> RunCashChanged;
+        public event Action<FishingRunBalanceChangedEvent> RunBalanceChanged;
+        public event Action<FishingRunSummary> RunFinalized;
+        public event Action RuntimeStatsChanged;
 
         public FishingRunConfig Config => config;
+        public FishingEconomyController EconomyController => economyController;
         public FishingPhase Phase { get; private set; } = FishingPhase.PreDive;
         public int CatchCount { get; private set; }
         public int SoftHazardCount { get; private set; }
-        public int RunCash { get; private set; }
-        public int TotalCash { get; private set; }
+        public int RunCash => runLedger != null ? runLedger.CurrentBalance : 0;
+        [Obsolete("Use FishingEconomyController.WalletBalance for persistent Fish Bucks.")]
+        public int TotalCash => economyController != null ? economyController.WalletBalance : 0;
+        public string CurrentRunId => runLedger != null ? runLedger.RunId : string.Empty;
+        public FishingRunSummary FinalizedSummary => finalizedSummary;
+        public bool PenaltyProtectionActive => runLedger != null && runLedger.PenaltyProtectionActive;
+        public bool HasResultsPresenter => resultsPresenterCount > 0;
+        public float EffectiveMaxLineDepth => runtimeStats.MaxLineDepth > 0f
+            ? runtimeStats.MaxLineDepth
+            : config != null ? config.MaxLineDepth : 0f;
+        public int EffectiveHookCapacity => runtimeStats.HookCapacity > 0
+            ? runtimeStats.HookCapacity
+            : config != null ? config.HookCapacity : 0;
+        public int EffectivePistolDamage => runtimeStats.PistolDamage > 0 ? runtimeStats.PistolDamage : 1;
+        public float EffectivePistolReloadTime => runtimeStats.PistolReloadTime > 0f
+            ? runtimeStats.PistolReloadTime
+            : 1f;
         public bool LineDamaged { get; private set; }
         public FishingReelReason ReelReason { get; private set; }
         public IReadOnlyList<FishingCollectible> CaughtItems => caughtItems;
@@ -37,10 +62,7 @@ namespace Fishapocalypse.Fishing
                 float totalWeight = 0f;
                 for (int i = 0; i < caughtItems.Count; i++)
                 {
-                    if (caughtItems[i] != null)
-                    {
-                        totalWeight += caughtItems[i].Weight;
-                    }
+                    if (caughtItems[i] != null) totalWeight += caughtItems[i].Weight;
                 }
 
                 return totalWeight;
@@ -51,16 +73,44 @@ namespace Fishapocalypse.Fishing
         public float SurfaceY => surfaceY;
         public bool CanCast => isPrepared && Phase == FishingPhase.PreDive;
 
+        private void Awake()
+        {
+            if (economyController == null) economyController = GetComponent<FishingEconomyController>();
+            if (HasDependencies()) PrepareRun();
+        }
+
+        private void OnEnable()
+        {
+            if (economyController != null) economyController.OwnershipChanged += OnEconomyOwnershipChanged;
+        }
+
+        private void OnDisable()
+        {
+            if (economyController != null) economyController.OwnershipChanged -= OnEconomyOwnershipChanged;
+        }
+
+
+        private void Start()
+        {
+            if (isPrepared) return;
+
+            if (!HasDependencies())
+            {
+                Debug.LogError("FishingRunController requires a config, hook motor, and surface anchor.", this);
+                enabled = false;
+                return;
+            }
+
+            PrepareRun();
+        }
+
         private void Update()
         {
             if (Phase == FishingPhase.Descending)
             {
-                if (CurrentDepth < config.MaxLineDepth)
-                {
-                    return;
-                }
+                if (CurrentDepth < EffectiveMaxLineDepth) return;
 
-                hookMotor.ClampToDepth(surfaceY, config.MaxLineDepth);
+                hookMotor.ClampToDepth(surfaceY, EffectiveMaxLineDepth);
                 BeginReeling(FishingReelReason.MaxDepth);
                 return;
             }
@@ -74,31 +124,6 @@ namespace Fishapocalypse.Fishing
             }
         }
 
-        private void Awake()
-        {
-            if (HasDependencies())
-            {
-                PrepareRun();
-            }
-        }
-
-        private void Start()
-        {
-            if (isPrepared)
-            {
-                return;
-            }
-
-            if (!HasDependencies())
-            {
-                Debug.LogError("FishingRunController requires a config, hook motor, and surface anchor.", this);
-                enabled = false;
-                return;
-            }
-
-            PrepareRun();
-        }
-
         public void Configure(
             FishingRunConfig runConfig,
             FishingHookMotor motor,
@@ -109,51 +134,64 @@ namespace Fishapocalypse.Fishing
             hookMotor = motor;
             surfaceAnchor = anchor;
             catchAnchor = itemAnchor != null ? itemAnchor : motor != null ? motor.transform : null;
+            if (economyController == null) economyController = GetComponent<FishingEconomyController>();
 
-            if (HasDependencies())
-            {
-                PrepareRun();
-            }
+            if (HasDependencies()) PrepareRun();
         }
 
         public void PrepareRun()
         {
             if (!HasDependencies())
-            {
                 throw new InvalidOperationException("Cannot prepare a fishing run without all Phase 1 dependencies.");
-            }
 
+            if (runLedger != null && runLedger.IsMutable) runLedger.Abandon();
             surfaceY = surfaceAnchor.position.y;
             for (int i = 0; i < caughtItems.Count; i++)
             {
-                if (caughtItems[i] != null)
-                {
-                    caughtItems[i].ResetCollection();
-                }
+                if (caughtItems[i] != null) caughtItems[i].ResetCollection();
             }
 
             caughtItems.Clear();
             CatchCount = 0;
             SoftHazardCount = 0;
-            RunCash = 0;
             LineDamaged = false;
             ReelReason = FishingReelReason.None;
+            finalizedSummary = null;
+            nextSourceOrdinal = 0;
+            CaptureRuntimeStats();
+            runLedger = new FishingRunLedger(Guid.NewGuid().ToString("N"));
             Phase = FishingPhase.PreDive;
             hookMotor.SetHorizontalLimit(config.HorizontalLimit);
             hookMotor.HoldAtSurface(surfaceAnchor.position);
             isPrepared = true;
             CatchChanged?.Invoke();
-            RunCashChanged?.Invoke(RunCash);
+            RuntimeStatsChanged?.Invoke();
+            PublishRunBalance(null);
             PhaseChanged?.Invoke(Phase);
+        }
+
+        public bool TrySetPenaltyProtectionForCurrentRun(bool active)
+        {
+            return Phase == FishingPhase.PreDive && runLedger != null &&
+                runLedger.TrySetPenaltyProtection(active);
+        }
+
+        public void RegisterResultsPresenter()
+        {
+            resultsPresenterCount++;
+        }
+
+        public void UnregisterResultsPresenter()
+        {
+            resultsPresenterCount = Mathf.Max(0, resultsPresenterCount - 1);
         }
 
         public bool TryCast()
         {
-            if (!CanCast)
-            {
-                return false;
-            }
+            if (!CanCast) return false;
 
+            CaptureRuntimeStats();
+            RuntimeStatsChanged?.Invoke();
             Phase = FishingPhase.Descending;
             hookMotor.BeginDescent(config.LineSpeed, config.HorizontalSpeed);
             PhaseChanged?.Invoke(Phase);
@@ -174,31 +212,17 @@ namespace Fishapocalypse.Fishing
 
         public bool TryCollect(FishingCollectible collectible)
         {
-            if (Phase != FishingPhase.Descending || collectible == null || collectible.IsCaught)
-            {
-                return false;
-            }
-
-            if (collectible.Kind == FishingCollectibleKind.Fish && CatchCount >= config.HookCapacity)
-            {
-                return false;
-            }
+            if (Phase != FishingPhase.Descending || collectible == null || collectible.IsCaught) return false;
+            if (collectible.Kind == FishingCollectibleKind.Fish && CatchCount >= EffectiveHookCapacity) return false;
 
             Transform attachment = catchAnchor != null ? catchAnchor : hookMotor.transform;
-            if (!collectible.TryAttach(attachment, caughtItems.Count, config))
-            {
-                return false;
-            }
+            if (!collectible.TryAttach(attachment, caughtItems.Count, config)) return false;
 
+            nextSourceOrdinal++;
+            collectible.AssignRunSourceId($"{CurrentRunId}:{nextSourceOrdinal}");
             caughtItems.Add(collectible);
-            if (collectible.Kind == FishingCollectibleKind.Fish)
-            {
-                CatchCount++;
-            }
-            else
-            {
-                SoftHazardCount++;
-            }
+            if (collectible.Kind == FishingCollectibleKind.Fish) CatchCount++;
+            else SoftHazardCount++;
 
             CatchChanged?.Invoke();
             return true;
@@ -206,28 +230,85 @@ namespace Fishapocalypse.Fishing
 
         public bool HitHardObstacle(FishingHardObstacle obstacle)
         {
-            if (Phase != FishingPhase.Descending || obstacle == null)
-            {
-                return false;
-            }
+            if (Phase != FishingPhase.Descending || obstacle == null) return false;
 
             LineDamaged = true;
             return BeginReeling(FishingReelReason.HardObstacle);
         }
 
+        public bool EnterAirborneShootout()
+        {
+            if (Phase != FishingPhase.SurfaceLaunch) return false;
+
+            Phase = FishingPhase.AirborneShootout;
+            PhaseChanged?.Invoke(Phase);
+            return true;
+        }
+
+        public FishingRunTransactionResult RewardEliminatedFish(FishingCollectible fish)
+        {
+            if (Phase != FishingPhase.AirborneShootout || fish == null ||
+                fish.Kind != FishingCollectibleKind.Fish || !fish.IsEliminated ||
+                !caughtItems.Contains(fish) || runLedger == null ||
+                !fish.RunSourceId.StartsWith(CurrentRunId + ":", StringComparison.Ordinal))
+            {
+                return FishingRunTransactionResult.Rejected(
+                    FishingEconomyFailure.InvalidState,
+                    "Only an eliminated fish caught in the active airborne shootout can issue a reward.");
+            }
+
+            FishingRunTransactionResult result = runLedger.RewardFish(
+                fish.RunSourceId,
+                fish.ContentId,
+                fish.FishReward);
+            PublishTransaction(result);
+            return result;
+        }
+
+        public FishingRunTransactionResult ApplySoftHazardPenalty(FishingCollectible hazard)
+        {
+            if (Phase != FishingPhase.AirborneShootout || hazard == null ||
+                hazard.Kind != FishingCollectibleKind.SoftHazard || !hazard.IsAirborne ||
+                !caughtItems.Contains(hazard) || runLedger == null ||
+                !hazard.RunSourceId.StartsWith(CurrentRunId + ":", StringComparison.Ordinal))
+            {
+                return FishingRunTransactionResult.Rejected(
+                    FishingEconomyFailure.InvalidState,
+                    "Only a caught hazard in the active airborne shootout can issue a penalty.");
+            }
+
+            FishingRunTransactionResult result = runLedger.ApplySoftHazardPenalty(
+                hazard.RunSourceId,
+                hazard.ContentId,
+                hazard.SoftHazardCashPenalty);
+            PublishTransaction(result);
+            return result;
+        }
+
+        public FishingRunSummary FinalizeCurrentRun()
+        {
+            if (runLedger == null)
+                throw new InvalidOperationException("There is no active fishing run to finalize.");
+            if (Phase != FishingPhase.AirborneShootout && finalizedSummary == null)
+                throw new InvalidOperationException("Only an airborne shootout can be finalized.");
+
+            if (finalizedSummary == null)
+            {
+                finalizedSummary = runLedger.FinalizeRun();
+                Phase = FishingPhase.Results;
+                PhaseChanged?.Invoke(Phase);
+                RunFinalized?.Invoke(finalizedSummary);
+            }
+            return finalizedSummary;
+        }
+
         private bool BeginReeling(FishingReelReason reason)
         {
-            if (Phase != FishingPhase.Descending)
-            {
-                return false;
-            }
+            if (Phase != FishingPhase.Descending) return false;
 
             ReelReason = reason;
             hookMotor.BeginReel(config.ReelSpeed, surfaceY);
-            for (int i = 0; i < caughtItems.Count; i++)
-            {
-                caughtItems[i]?.BeginReelPresentation();
-            }
+            for (int i = 0; i < caughtItems.Count; i++) caughtItems[i]?.BeginReelPresentation();
             Phase = FishingPhase.Reeling;
             PhaseChanged?.Invoke(Phase);
             ReelRequested?.Invoke(reason);
@@ -239,23 +320,42 @@ namespace Fishapocalypse.Fishing
             return config != null && hookMotor != null && surfaceAnchor != null;
         }
 
-        public bool EnterAirborneShootout()
+        private void PublishTransaction(FishingRunTransactionResult result)
         {
-            if (Phase != FishingPhase.SurfaceLaunch)
+            if (!result.Succeeded)
             {
-                return false;
+                Debug.LogError($"Fish Bucks transaction rejected ({result.Failure}): {result.Message}", this);
+                return;
             }
 
-            Phase = FishingPhase.AirborneShootout;
-            PhaseChanged?.Invoke(Phase);
-            return true;
+            FishingCurrencyTransaction transaction = result.Transaction;
+            Debug.Log(
+                $"Fish Bucks {transaction.Reason}: reference={transaction.ReferenceId}, " +
+                $"source={transaction.SourceId}, requested={transaction.RequestedAmount}, " +
+                $"applied={transaction.AppliedAmount}, balance={transaction.ResultingBalance}.",
+                this);
+            PublishRunBalance(transaction);
         }
 
-        public void ApplyShootoutCash(int amount)
+        private void PublishRunBalance(FishingCurrencyTransaction transaction)
         {
-            RunCash += amount;
-            TotalCash += amount;
-            RunCashChanged?.Invoke(RunCash);
+            int balance = RunCash;
+            RunCashChanged?.Invoke(balance);
+            RunBalanceChanged?.Invoke(new FishingRunBalanceChangedEvent(balance, transaction));
         }
-    }
+
+        private void OnEconomyOwnershipChanged()
+        {
+            if (Phase != FishingPhase.PreDive) return;
+            CaptureRuntimeStats();
+            RuntimeStatsChanged?.Invoke();
+        }
+
+        private void CaptureRuntimeStats()
+        {
+            runtimeStats = economyController != null && economyController.IsReady
+                ? economyController.ResolveRuntimeStats(config)
+                : new FishingRuntimeStats(config.MaxLineDepth, config.HookCapacity, 1, 1f);
+        }
+}
 }

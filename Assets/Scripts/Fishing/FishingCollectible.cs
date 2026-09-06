@@ -12,6 +12,8 @@ namespace Fishapocalypse.Fishing
     public sealed class FishingCollectible : MonoBehaviour
     {
         [SerializeField] private FishingCollectibleKind kind = FishingCollectibleKind.Fish;
+        [SerializeField] private string contentId = "small_fry";
+
         [SerializeField] private string displayName = "Small Fry";
         [SerializeField, Min(0.01f)] private float weight = 0.5f;
         [SerializeField, Min(1)] private int maxHealth = 1;
@@ -31,6 +33,8 @@ namespace Fishapocalypse.Fishing
         private float reelPresentationTime;
 
         public FishingCollectibleKind Kind => kind;
+        public string ContentId => string.IsNullOrWhiteSpace(contentId) ? displayName : contentId;
+
         public string DisplayName => displayName;
         public float Weight => weight;
         public bool IsCaught { get; private set; }
@@ -44,6 +48,8 @@ namespace Fishapocalypse.Fishing
         public bool IsEliminated { get; private set; }
         public bool HasEscaped { get; private set; }
         public bool IsReelPresentationActive { get; private set; }
+        public string RunSourceId { get; private set; } = string.Empty;
+
 
         private void LateUpdate()
         {
@@ -91,6 +97,11 @@ namespace Fishapocalypse.Fishing
             fishReward = Mathf.Max(0, reward);
             softHazardCashPenalty = Mathf.Max(0, hazardPenalty);
             ResetCombatState();
+        }
+
+        public void AssignRunSourceId(string sourceId)
+        {
+            RunSourceId = sourceId ?? string.Empty;
         }
 
         public bool TryAttach(
@@ -291,6 +302,7 @@ namespace Fishapocalypse.Fishing
             reelAngularVelocity = 0f;
             reelPresentationTime = 0f;
             ResetCombatState();
+            RunSourceId = string.Empty;
             gameObject.SetActive(true);
         }
 

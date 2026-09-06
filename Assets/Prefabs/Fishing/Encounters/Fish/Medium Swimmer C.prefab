@@ -81,14 +81,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1e730f6ea3117164287e5f4e93436d50, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingCollectible
   kind: 0
+  contentId: medium_swimmer_c
   displayName: Medium Swimmer C
   weight: 1.5
   maxHealth: 1
-  fishReward: 10
-  softHazardCashPenalty: 5
+  fishReward: 100
+  softHazardCashPenalty: 0
 --- !u!120 &6718148443992868160
 LineRenderer:
   serializedVersion: 3

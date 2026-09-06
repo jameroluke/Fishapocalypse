@@ -93,8 +93,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingCollectible
   kind: 1
+  contentId: plastic_bag
   displayName: Plastic Bag
   weight: 0.2
+  maxHealth: 1
+  fishReward: 0
+  softHazardCashPenalty: 50
 --- !u!120 &3220363265402560468
 LineRenderer:
   serializedVersion: 3

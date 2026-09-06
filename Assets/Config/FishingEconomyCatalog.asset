@@ -1,0 +1,185 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c8ce7604032e9ca4382b0044fddca5e8, type: 3}
+  m_Name: FishingEconomyCatalog
+  m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingEconomyCatalog
+  saveVersion: 1
+  defaultWeaponId: pistol
+  products:
+  - productId: line_depth_0
+    displayName: Line Depth 300 m
+    kind: 0
+    tier: 0
+    price: 0
+    effectValue: 300
+    prerequisiteProductId: 
+    weaponId: 
+  - productId: line_depth_1
+    displayName: Line Depth 350 m
+    kind: 0
+    tier: 1
+    price: 400
+    effectValue: 350
+    prerequisiteProductId: line_depth_0
+    weaponId: 
+  - productId: line_depth_2
+    displayName: Line Depth 400 m
+    kind: 0
+    tier: 2
+    price: 800
+    effectValue: 400
+    prerequisiteProductId: line_depth_1
+    weaponId: 
+  - productId: line_depth_3
+    displayName: Line Depth 450 m
+    kind: 0
+    tier: 3
+    price: 1400
+    effectValue: 450
+    prerequisiteProductId: line_depth_2
+    weaponId: 
+  - productId: line_depth_4
+    displayName: Line Depth 500 m
+    kind: 0
+    tier: 4
+    price: 2200
+    effectValue: 500
+    prerequisiteProductId: line_depth_3
+    weaponId: 
+  - productId: hook_capacity_0
+    displayName: Hook Capacity 10
+    kind: 1
+    tier: 0
+    price: 0
+    effectValue: 10
+    prerequisiteProductId: 
+    weaponId: 
+  - productId: hook_capacity_1
+    displayName: Hook Capacity 12
+    kind: 1
+    tier: 1
+    price: 350
+    effectValue: 12
+    prerequisiteProductId: hook_capacity_0
+    weaponId: 
+  - productId: hook_capacity_2
+    displayName: Hook Capacity 14
+    kind: 1
+    tier: 2
+    price: 750
+    effectValue: 14
+    prerequisiteProductId: hook_capacity_1
+    weaponId: 
+  - productId: hook_capacity_3
+    displayName: Hook Capacity 16
+    kind: 1
+    tier: 3
+    price: 1300
+    effectValue: 16
+    prerequisiteProductId: hook_capacity_2
+    weaponId: 
+  - productId: hook_capacity_4
+    displayName: Hook Capacity 20
+    kind: 1
+    tier: 4
+    price: 2200
+    effectValue: 20
+    prerequisiteProductId: hook_capacity_3
+    weaponId: 
+  - productId: pistol_damage_0
+    displayName: Pistol Damage 1
+    kind: 2
+    tier: 0
+    price: 0
+    effectValue: 1
+    prerequisiteProductId: 
+    weaponId: 
+  - productId: pistol_damage_1
+    displayName: Pistol Damage 2
+    kind: 2
+    tier: 1
+    price: 500
+    effectValue: 2
+    prerequisiteProductId: pistol_damage_0
+    weaponId: 
+  - productId: pistol_damage_2
+    displayName: Pistol Damage 3
+    kind: 2
+    tier: 2
+    price: 1100
+    effectValue: 3
+    prerequisiteProductId: pistol_damage_1
+    weaponId: 
+  - productId: pistol_damage_3
+    displayName: Pistol Damage 4
+    kind: 2
+    tier: 3
+    price: 2000
+    effectValue: 4
+    prerequisiteProductId: pistol_damage_2
+    weaponId: 
+  - productId: pistol_reload_0
+    displayName: Pistol Reload 1.00 s
+    kind: 3
+    tier: 0
+    price: 0
+    effectValue: 1
+    prerequisiteProductId: 
+    weaponId: 
+  - productId: pistol_reload_1
+    displayName: Pistol Reload 0.85 s
+    kind: 3
+    tier: 1
+    price: 300
+    effectValue: 0.85
+    prerequisiteProductId: pistol_reload_0
+    weaponId: 
+  - productId: pistol_reload_2
+    displayName: Pistol Reload 0.70 s
+    kind: 3
+    tier: 2
+    price: 700
+    effectValue: 0.7
+    prerequisiteProductId: pistol_reload_1
+    weaponId: 
+  - productId: pistol_reload_3
+    displayName: Pistol Reload 0.55 s
+    kind: 3
+    tier: 3
+    price: 1300
+    effectValue: 0.55
+    prerequisiteProductId: pistol_reload_2
+    weaponId: 
+  - productId: weapon_pistol
+    displayName: Pistol
+    kind: 4
+    tier: 0
+    price: 0
+    effectValue: 0
+    prerequisiteProductId: 
+    weaponId: pistol
+  - productId: weapon_revolver
+    displayName: Revolver
+    kind: 4
+    tier: 1
+    price: 1500
+    effectValue: 0
+    prerequisiteProductId: weapon_pistol
+    weaponId: revolver
+  - productId: weapon_sniper
+    displayName: Sniper
+    kind: 4
+    tier: 2
+    price: 3500
+    effectValue: 0
+    prerequisiteProductId: weapon_revolver
+    weaponId: sniper

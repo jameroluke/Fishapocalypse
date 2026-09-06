@@ -33,6 +33,7 @@ namespace Fishapocalypse.Fishing
             {
                 runController.PhaseChanged += OnPhaseChanged;
                 runController.CatchChanged += RefreshCatchLabel;
+                runController.RuntimeStatsChanged += OnRuntimeStatsChanged;
             }
 
             RefreshStaticLabels();
@@ -48,7 +49,7 @@ namespace Fishapocalypse.Fishing
 
             if (depthLabel != null)
             {
-                depthLabel.text = $"DEPTH  {runController.CurrentDepth:0.0} m / {runController.Config.MaxLineDepth:0} m";
+                depthLabel.text = $"DEPTH  {runController.CurrentDepth:0.0} m / {runController.EffectiveMaxLineDepth:0} m";
             }
             RefreshShootoutHeight();
         }
@@ -59,6 +60,7 @@ namespace Fishapocalypse.Fishing
             {
                 runController.PhaseChanged -= OnPhaseChanged;
                 runController.CatchChanged -= RefreshCatchLabel;
+                runController.RuntimeStatsChanged -= OnRuntimeStatsChanged;
             }
         }
 
@@ -88,6 +90,7 @@ namespace Fishapocalypse.Fishing
             {
                 runController.PhaseChanged -= OnPhaseChanged;
                 runController.CatchChanged -= RefreshCatchLabel;
+                runController.RuntimeStatsChanged -= OnRuntimeStatsChanged;
             }
 
             if (castButton != null)
@@ -118,6 +121,7 @@ namespace Fishapocalypse.Fishing
             {
                 runController.PhaseChanged += OnPhaseChanged;
                 runController.CatchChanged += RefreshCatchLabel;
+                runController.RuntimeStatsChanged += OnRuntimeStatsChanged;
             }
 
             RefreshStaticLabels();
@@ -135,6 +139,13 @@ namespace Fishapocalypse.Fishing
             RefreshPhase();
         }
 
+        private void OnRuntimeStatsChanged()
+        {
+            RefreshStaticLabels();
+            RefreshCatchLabel();
+        }
+
+
         private void RefreshPhase()
         {
             if (runController == null)
@@ -146,6 +157,8 @@ namespace Fishapocalypse.Fishing
             bool isDescending = runController.Phase == FishingPhase.Descending;
             bool isReeling = runController.Phase == FishingPhase.Reeling;
             bool isSurfaceLaunch = runController.Phase == FishingPhase.SurfaceLaunch;
+            bool isResults = runController.Phase == FishingPhase.Results;
+
             if (statusLabel != null)
             {
                 if (isPreDive)
@@ -165,6 +178,10 @@ namespace Fishapocalypse.Fishing
                 else if (isSurfaceLaunch)
                 {
                     statusLabel.text = "SURFACE  /  LAUNCHING";
+                }
+                else if (isResults)
+                {
+                    statusLabel.text = "RESULTS  /  FISH BUCKS";
                 }
                 else
                 {
@@ -205,7 +222,7 @@ namespace Fishapocalypse.Fishing
             }
 
             catchLabel.text =
-                $"GRAPPLE CATCH  {runController.CatchCount}/{runController.Config.HookCapacity}     " +
+                $"GRAPPLE CATCH  {runController.CatchCount}/{runController.EffectiveHookCapacity}     " +
                 $"HAZARDS  {runController.SoftHazardCount}     " +
                 $"LOAD  {runController.TotalCaughtWeight:0.0}/{runController.Config.MaxLineWeight:0} kg";
         }
@@ -219,11 +236,11 @@ namespace Fishapocalypse.Fishing
 
             FishingRunConfig runConfig = runController.Config;
             setupLabel.text =
-                $"MAX LINE  {runConfig.MaxLineDepth:0} m     " +
+                $"MAX LINE  {runController.EffectiveMaxLineDepth:0} m     " +
                 $"LINE SPEED  {runConfig.LineSpeed:0.0} m/s     " +
                 $"REEL  {runConfig.ReelSpeedMultiplier:0.0}x     " +
                 $"HORIZONTAL  {runConfig.HorizontalSpeed:0.0} m/s     " +
-                $"GRAPPLE CAPACITY  {runConfig.HookCapacity}";
+                $"GRAPPLE CAPACITY  {runController.EffectiveHookCapacity}";
         }
 
         private void ResolveShootoutController()

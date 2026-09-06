@@ -93,8 +93,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingCollectible
   kind: 1
+  contentId: tin_can
   displayName: Tin Can
   weight: 0.8
+  maxHealth: 1
+  fishReward: 0
+  softHazardCashPenalty: 150
 --- !u!120 &5934150945736298104
 LineRenderer:
   serializedVersion: 3

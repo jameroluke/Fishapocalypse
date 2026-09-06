@@ -93,8 +93,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingCollectible
   kind: 1
+  contentId: old_tire
   displayName: Old Tire
   weight: 2
+  maxHealth: 1
+  fishReward: 0
+  softHazardCashPenalty: 150
 --- !u!120 &8276348273017241859
 LineRenderer:
   serializedVersion: 3
