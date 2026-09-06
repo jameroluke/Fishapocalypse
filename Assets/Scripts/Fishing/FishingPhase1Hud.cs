@@ -173,7 +173,9 @@ namespace Fishapocalypse.Fishing
                 {
                     statusLabel.text = runController.ReelReason == FishingReelReason.HardObstacle
                         ? "REELING  /  LINE DAMAGED"
-                        : "REELING  /  MAX DEPTH";
+                        : runController.ReelReason == FishingReelReason.HookCapacityReached
+                            ? "REELING  /  HOOK FULL"
+                            : "REELING  /  MAX DEPTH";
                 }
                 else if (isSurfaceLaunch)
                 {

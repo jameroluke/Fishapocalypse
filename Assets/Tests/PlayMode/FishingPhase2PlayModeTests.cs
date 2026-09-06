@@ -58,6 +58,13 @@ namespace Fishapocalypse.Tests.PlayMode
             JsonUtility.FromJsonOverwrite("{\"hookCapacity\":2}", config);
             FishingRunController controller = CreateConfiguredController(out FishingHookMotor motor, out _);
             controller.TryCast();
+            motor.Body.position = new Vector2(0f, -10f);
+            int reelRequests = 0;
+            controller.ReelRequested += reason =>
+            {
+                reelRequests++;
+                Assert.That(reason, Is.EqualTo(FishingReelReason.HookCapacityReached));
+            };
 
             FishingCollectible fishA = CreateCollectible("Fish A", FishingCollectibleKind.Fish);
             FishingCollectible fishB = CreateCollectible("Fish B", FishingCollectibleKind.Fish);
@@ -66,9 +73,13 @@ namespace Fishapocalypse.Tests.PlayMode
 
             Assert.That(controller.TryCollect(fishA), Is.True);
             Assert.That(controller.TryCollect(fishA), Is.False);
+            Assert.That(controller.TryCollect(trash), Is.True);
+            Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Descending));
+            Assert.That(fishA.transform.localPosition.y, Is.GreaterThan(0f));
+            Assert.That(trash.transform.localPosition.y, Is.GreaterThan(0f));
             Assert.That(controller.TryCollect(fishB), Is.True);
             Assert.That(controller.TryCollect(fishC), Is.False);
-            Assert.That(controller.TryCollect(trash), Is.True);
+            Assert.That(controller.TryCollect(CreateCollectible("Late Trash", FishingCollectibleKind.SoftHazard)), Is.False);
 
             Assert.That(controller.CatchCount, Is.EqualTo(2));
             Assert.That(controller.SoftHazardCount, Is.EqualTo(1));
@@ -76,14 +87,60 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(fishA.IsCaught, Is.True);
             Assert.That(fishC.IsCaught, Is.False);
             Assert.That(trash.IsCaught, Is.True);
-            Assert.That(fishA.transform.localPosition.y, Is.GreaterThan(0f));
-            Assert.That(fishB.transform.localPosition.y, Is.GreaterThan(0f));
-            Assert.That(trash.transform.localPosition.y, Is.GreaterThan(0f));
-            Assert.That(fishA.transform.localPosition.x, Is.LessThan(0f));
-            Assert.That(fishB.transform.localPosition.x, Is.GreaterThan(0f));
-            Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Descending));
-            Assert.That(motor.IsDescending, Is.True);
+            Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Reeling));
+            Assert.That(controller.LineDamaged, Is.False);
+            Assert.That(reelRequests, Is.EqualTo(1));
+            Assert.That(motor.IsDescending, Is.False);
+            Assert.That(motor.IsReeling, Is.True);
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator StartingCapacityReelsOnThirtiethFish()
+        {
+            yield return AssertCapacityTriggersReel(30);
+        }
+
+        [UnityTest]
+        public IEnumerator UpgradedCapacityReelsOnFiftiethFish()
+        {
+            yield return AssertCapacityTriggersReel(50);
+        }
+
+        private IEnumerator AssertCapacityTriggersReel(int capacity)
+        {
+            JsonUtility.FromJsonOverwrite("{\"hookCapacity\":" + capacity + "}", config);
+            FishingRunController controller = CreateConfiguredController(out FishingHookMotor motor, out _);
+            Assert.That(controller.TryCast(), Is.True);
+            motor.Body.position = new Vector2(0f, -10f);
+            int reelRequests = 0;
+            int lastNotifiedCatchCount = 0;
+            controller.CatchChanged += () => lastNotifiedCatchCount = controller.CatchCount;
+            controller.ReelRequested += reason =>
+            {
+                reelRequests++;
+                Assert.That(reason, Is.EqualTo(FishingReelReason.HookCapacityReached));
+                Assert.That(lastNotifiedCatchCount, Is.EqualTo(capacity));
+            };
+
+            for (int index = 0; index < capacity - 1; index++)
+            {
+                Assert.That(controller.TryCollect(CreateCollectible("Fish " + index, FishingCollectibleKind.Fish)), Is.True);
+                Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Descending));
+            }
+
+            Assert.That(reelRequests, Is.Zero);
+            Assert.That(controller.TryCollect(CreateCollectible("Final Fish", FishingCollectibleKind.Fish)), Is.True);
+            Assert.That(controller.TryCollect(CreateCollectible("Overflow Fish", FishingCollectibleKind.Fish)), Is.False);
+            Assert.That(controller.CatchCount, Is.EqualTo(capacity));
+            Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Reeling));
+            Assert.That(controller.LineDamaged, Is.False);
+            Assert.That(reelRequests, Is.EqualTo(1));
+
+            float startY = motor.Body.position.y;
+            yield return new WaitForFixedUpdate();
+            Assert.That(motor.Body.position.y, Is.GreaterThan(startY));
+            Assert.That(reelRequests, Is.EqualTo(1));
         }
 
         [UnityTest]

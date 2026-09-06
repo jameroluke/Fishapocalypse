@@ -4,6 +4,7 @@ namespace Fishapocalypse.Fishing
     {
         None,
         MaxDepth,
-        HardObstacle
+        HardObstacle,
+        HookCapacityReached
     }
 }

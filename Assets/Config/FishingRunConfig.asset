@@ -23,7 +23,7 @@ MonoBehaviour:
   airborneGravityScale: 0.75
   launchAngularSpeed: 90
   minimumAirborneApexHeight: 20
-  hookCapacity: 10
+  hookCapacity: 30
   caughtBackOffset: {x: 0.12, y: 0.18}
   caughtBackRowStep: {x: 0.05, y: 0.06}
   reelHangOffset: {x: 0.42, y: -0.65}

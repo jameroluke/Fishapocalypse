@@ -250,7 +250,9 @@ namespace Fishapocalypse.Tests.PlayMode
             yield return new WaitForEndOfFrame();
 
             Assert.That(cameraObject.transform.position.y, Is.LessThan(6f));
-            Assert.That(cameraObject.transform.position.x, Is.EqualTo(4f).Within(0.0001f));
+            Assert.That(cameraObject.transform.position.x,
+                Is.EqualTo(motor.transform.position.x).Within(0.0001f),
+                "Shootout preserves the horizontal framing established while centering the reeling grapple.");
             Assert.That(cameraObject.transform.position.z, Is.EqualTo(-10f).Within(0.0001f));
             Assert.That(targetChangeCount, Is.EqualTo(1));
 

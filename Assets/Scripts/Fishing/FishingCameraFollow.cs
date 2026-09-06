@@ -7,6 +7,7 @@ namespace Fishapocalypse.Fishing
     {
         [SerializeField] private Transform target;
         [SerializeField] private FishingRunController runController;
+        [Tooltip("Distance in metres to look below the grapple. Positive values frame the grapple above center, revealing more water ahead.")]
         [SerializeField, Min(0f)] private float verticalLookAhead = 1.5f;
         [SerializeField, Min(0.01f)] private float smoothTime = 0.2f;
         [SerializeField, Min(0f)] private float tensionShakeMagnitude = 0.06f;
@@ -49,9 +50,20 @@ namespace Fishapocalypse.Fishing
                 return;
             }
 
-            float targetY = runController != null ? runController.HookPosition.y : target.position.y;
-            float desiredY = Mathf.Min(surfaceCameraPosition.y, targetY + verticalLookAhead);
-            smoothedY = Mathf.SmoothDamp(smoothedY, desiredY, ref verticalVelocity, smoothTime);
+            bool isReeling = runController != null && runController.Phase == FishingPhase.Reeling;
+            if (isReeling)
+            {
+                // Follow the rendered (interpolated) grapple without lag at fast reel speeds.
+                // The surface clamp and downward look-ahead only apply during descent.
+                smoothedY = target.position.y;
+                verticalVelocity = 0f;
+            }
+            else
+            {
+                float targetY = runController != null ? runController.HookPosition.y : target.position.y;
+                float desiredY = Mathf.Min(surfaceCameraPosition.y, targetY - verticalLookAhead);
+                smoothedY = Mathf.SmoothDamp(smoothedY, desiredY, ref verticalVelocity, smoothTime);
+            }
 
             currentShakeOffset = Vector2.zero;
             if (IsTensionShakeActive)
@@ -63,6 +75,7 @@ namespace Fishapocalypse.Fishing
             }
 
             Vector3 position = surfaceCameraPosition;
+            if (isReeling) position.x = target.position.x;
             position.x += currentShakeOffset.x;
             position.y = smoothedY + currentShakeOffset.y;
             transform.position = position;

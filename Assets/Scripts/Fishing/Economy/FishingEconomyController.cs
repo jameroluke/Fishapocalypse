@@ -62,7 +62,7 @@ namespace Fishapocalypse.Fishing
         public FishingRuntimeStats ResolveRuntimeStats(FishingRunConfig runConfig)
         {
             float maxDepth = runConfig != null ? runConfig.MaxLineDepth : 300f;
-            int hookCapacity = runConfig != null ? runConfig.HookCapacity : 10;
+            int hookCapacity = runConfig != null ? runConfig.HookCapacity : 30;
             int pistolDamage = 1;
             float reloadTime = 1f;
             if (wallet != null)

@@ -193,6 +193,9 @@ namespace Fishapocalypse.Tests.PlayMode
             GameObject cameraObject = new GameObject("Reel Camera");
             cameraObject.transform.SetParent(testRoot.transform);
             cameraObject.transform.position = new Vector3(4f, 10f, -10f);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 5f;
             FishingCameraFollow cameraFollow = cameraObject.AddComponent<FishingCameraFollow>();
             JsonUtility.FromJsonOverwrite(
                 "{\"verticalLookAhead\":1.5,\"smoothTime\":0.01,\"tensionShakeMagnitude\":0.06,\"tensionShakeFrequency\":22.0}",
@@ -207,6 +210,10 @@ namespace Fishapocalypse.Tests.PlayMode
             {
                 yield return new WaitForEndOfFrame();
             }
+
+            Assert.That(camera.WorldToViewportPoint(controller.HookPosition).y,
+                Is.EqualTo(0.65f).Within(0.02f),
+                "The grapple should sit above center with more water visible below it.");
 
             GameObject obstacleObject = new GameObject("Mine");
             obstacleObject.transform.SetParent(testRoot.transform);
@@ -237,6 +244,46 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(cameraFollow.CurrentShakeOffset, Is.EqualTo(Vector2.zero));
             Assert.That(cameraObject.transform.position.x, Is.EqualTo(4f).Within(0.0001f));
             Assert.That(cameraObject.transform.position.z, Is.EqualTo(-10f).Within(0.0001f));
+        }
+
+        [UnityTest]
+        public IEnumerator FastReelKeepsRenderedGrappleCenteredAtLateralEdgeAndNearSurface()
+        {
+            JsonUtility.FromJsonOverwrite("{\"lineSpeed\":3.0,\"reelSpeedMultiplier\":10.0}", config);
+            FishingRunController controller = CreateConfiguredController(out FishingHookMotor motor, out _, out _);
+            GameObject cameraObject = new GameObject("Fast Reel Camera");
+            cameraObject.transform.SetParent(testRoot.transform);
+            cameraObject.transform.position = new Vector3(0f, -2f, -10f);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 5f;
+            FishingCameraFollow follow = cameraObject.AddComponent<FishingCameraFollow>();
+            follow.Configure(motor.transform, controller);
+            Assert.That(controller.TryCast(), Is.True);
+            motor.Body.position = new Vector2(config.HorizontalLimit, -40f);
+            yield return new WaitForFixedUpdate();
+            GameObject obstacleObject = new GameObject("Reel Trigger");
+            obstacleObject.transform.SetParent(testRoot.transform);
+            Assert.That(controller.HitHardObstacle(obstacleObject.AddComponent<FishingHardObstacle>()), Is.True);
+
+            for (int frame = 0; frame < 10; frame++)
+            {
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForEndOfFrame();
+                Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Reeling));
+                Vector3 viewport = camera.WorldToViewportPoint(motor.transform.position);
+                Assert.That(viewport.x, Is.EqualTo(0.5f).Within(0.01f));
+                Assert.That(viewport.y, Is.EqualTo(0.5f).Within(0.01f));
+            }
+
+            // Above the initial camera Y: the old surface clamp would prevent centering.
+            motor.Body.position = new Vector2(-config.HorizontalLimit, controller.SurfaceY - 2f);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForEndOfFrame();
+            Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Reeling));
+            Vector3 nearSurface = camera.WorldToViewportPoint(motor.transform.position);
+            Assert.That(nearSurface.x, Is.EqualTo(0.5f).Within(0.01f));
+            Assert.That(nearSurface.y, Is.EqualTo(0.5f).Within(0.01f));
         }
 
         private FishingRunController CreateConfiguredController(

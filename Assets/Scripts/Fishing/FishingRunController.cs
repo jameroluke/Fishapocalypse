@@ -225,6 +225,10 @@ namespace Fishapocalypse.Fishing
             else SoftHazardCount++;
 
             CatchChanged?.Invoke();
+            if (CatchCount >= EffectiveHookCapacity)
+            {
+                BeginReeling(FishingReelReason.HookCapacityReached);
+            }
             return true;
         }
 

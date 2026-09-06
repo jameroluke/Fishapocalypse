@@ -56,43 +56,43 @@ MonoBehaviour:
     prerequisiteProductId: line_depth_3
     weaponId: 
   - productId: hook_capacity_0
-    displayName: Hook Capacity 10
+    displayName: Hook Capacity 30
     kind: 1
     tier: 0
     price: 0
-    effectValue: 10
+    effectValue: 30
     prerequisiteProductId: 
     weaponId: 
   - productId: hook_capacity_1
-    displayName: Hook Capacity 12
+    displayName: Hook Capacity 35
     kind: 1
     tier: 1
     price: 350
-    effectValue: 12
+    effectValue: 35
     prerequisiteProductId: hook_capacity_0
     weaponId: 
   - productId: hook_capacity_2
-    displayName: Hook Capacity 14
+    displayName: Hook Capacity 40
     kind: 1
     tier: 2
     price: 750
-    effectValue: 14
+    effectValue: 40
     prerequisiteProductId: hook_capacity_1
     weaponId: 
   - productId: hook_capacity_3
-    displayName: Hook Capacity 16
+    displayName: Hook Capacity 45
     kind: 1
     tier: 3
     price: 1300
-    effectValue: 16
+    effectValue: 45
     prerequisiteProductId: hook_capacity_2
     weaponId: 
   - productId: hook_capacity_4
-    displayName: Hook Capacity 20
+    displayName: Hook Capacity 50
     kind: 1
     tier: 4
     price: 2200
-    effectValue: 20
+    effectValue: 50
     prerequisiteProductId: hook_capacity_3
     weaponId: 
   - productId: pistol_damage_0

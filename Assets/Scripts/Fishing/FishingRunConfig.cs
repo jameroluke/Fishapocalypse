@@ -21,7 +21,7 @@ namespace Fishapocalypse.Fishing
         [SerializeField, Min(0f)] private float minimumAirborneApexHeight = 20f;
 
         [Header("Catch")]
-        [SerializeField, Min(1)] private int hookCapacity = 10;
+        [SerializeField, Min(1)] private int hookCapacity = 30;
 
         [Header("Caught Item Presentation")]
         [SerializeField] private Vector2 caughtBackOffset = new Vector2(0.12f, 0.18f);

@@ -1414,7 +1414,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Hook Capacity 20
+  m_Text: Hook Capacity 50
 --- !u!222 &230228069
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -2542,7 +2542,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Hook Capacity 16
+  m_Text: Hook Capacity 45
 --- !u!222 &454878248
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -8231,7 +8231,7 @@ MonoBehaviour:
     m_VerticalOverflow: 0
     m_LineSpacing: 1
   m_Text: MAX LINE  300 m     LINE SPEED  3.0 m/s     REEL  10.0x     HORIZONTAL
-    6.0 m/s     GRAPPLE CAPACITY  10
+    6.0 m/s     GRAPPLE CAPACITY  30
 --- !u!222 &1204628184
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -9602,7 +9602,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Hook Capacity 10
+  m_Text: Hook Capacity 30
 --- !u!222 &1490712771
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -10195,7 +10195,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Hook Capacity 14
+  m_Text: Hook Capacity 40
 --- !u!222 &1569828612
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -10504,7 +10504,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Hook Capacity 12
+  m_Text: Hook Capacity 35
 --- !u!222 &1616253051
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -11414,7 +11414,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: GRAPPLE CATCH  0/10     HAZARDS  0     LOAD  0.0/50 kg
+  m_Text: GRAPPLE CATCH  0/30     HAZARDS  0     LOAD  0.0/50 kg
 --- !u!222 &1721613740
 CanvasRenderer:
   m_ObjectHideFlags: 0
