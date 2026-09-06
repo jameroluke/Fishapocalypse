@@ -10,9 +10,9 @@ namespace Fishapocalypse.Tests.PlayMode
     public sealed class FishingEncounterSpawnerScenePlayModeTests
     {
         [UnityTest]
-        public IEnumerator SampleSceneUsesThreeProngGrappleVisual()
+        public IEnumerator GameSceneUsesThreeProngGrappleVisual()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("SampleScene", LoadSceneMode.Single);
+            AsyncOperation load = SceneManager.LoadSceneAsync("GameScene", LoadSceneMode.Single);
             while (!load.isDone)
             {
                 yield return null;
@@ -30,9 +30,9 @@ namespace Fishapocalypse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SampleScenePrewarmsAndStreamsToMaximumDepthWithoutGrowingPools()
+        public IEnumerator GameScenePrewarmsAndStreamsToMaximumDepthWithoutGrowingPools()
         {
-            AsyncOperation load = SceneManager.LoadSceneAsync("SampleScene", LoadSceneMode.Single);
+            AsyncOperation load = SceneManager.LoadSceneAsync("GameScene", LoadSceneMode.Single);
             while (!load.isDone)
             {
                 yield return null;
@@ -40,17 +40,13 @@ namespace Fishapocalypse.Tests.PlayMode
 
             yield return null;
 
-            GameObject prototype = GameObject.Find("Fishing Prototype");
-            GameObject encounterRoot = GameObject.Find("Phase 2 Encounters");
-            Assert.That(prototype, Is.Not.Null);
-            Assert.That(encounterRoot, Is.Not.Null);
-
-            FishingRunController controller = prototype.GetComponent<FishingRunController>();
-            FishingHookMotor motor = prototype.GetComponentInChildren<FishingHookMotor>();
-            FishingEncounterSpawner spawner = encounterRoot.GetComponent<FishingEncounterSpawner>();
+            FishingRunController controller = Object.FindFirstObjectByType<FishingRunController>();
+            FishingEncounterSpawner spawner = Object.FindFirstObjectByType<FishingEncounterSpawner>();
             Assert.That(controller, Is.Not.Null);
-            Assert.That(motor, Is.Not.Null);
             Assert.That(spawner, Is.Not.Null);
+            FishingHookMotor motor = controller.GetComponentInChildren<FishingHookMotor>();
+            GameObject encounterRoot = spawner.gameObject;
+            Assert.That(motor, Is.Not.Null);
 
             const int DefaultPrewarmCount = 32 + 64 + 16;
             Assert.That(spawner.CreatedEncounterCount, Is.EqualTo(DefaultPrewarmCount));
@@ -72,6 +68,34 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(
                 encounterRoot.GetComponentsInChildren<Collider2D>(false).Length,
                 Is.EqualTo(spawner.ActiveEncounterCount));
+        }
+
+        [UnityTest]
+        public IEnumerator GameSceneCanvasContainsStyledShootoutHeightPanel()
+        {
+            AsyncOperation load = SceneManager.LoadSceneAsync("GameScene", LoadSceneMode.Single);
+            while (!load.isDone)
+            {
+                yield return null;
+            }
+
+            yield return null;
+
+            FishingPhase1Hud hud = Object.FindFirstObjectByType<FishingPhase1Hud>();
+            Assert.That(hud, Is.Not.Null);
+            Assert.That(hud.GetComponent<Canvas>(), Is.Not.Null);
+
+            Transform panel = hud.transform.Find("Shootout Height Panel");
+            Assert.That(panel, Is.Not.Null);
+            Assert.That(panel.GetComponent<UnityEngine.UI.Image>(), Is.Not.Null);
+            Assert.That(panel.GetComponent<CanvasGroup>().alpha, Is.Zero);
+
+            Transform caption = panel.Find("Altitude Caption");
+            Transform value = panel.Find("Height Value");
+            Assert.That(caption, Is.Not.Null);
+            Assert.That(value, Is.Not.Null);
+            Assert.That(caption.GetComponent<UnityEngine.UI.Text>().text, Is.EqualTo("TARGET ALTITUDE"));
+            Assert.That(value.GetComponent<UnityEngine.UI.Text>().text, Is.EqualTo("HEIGHT -- m"));
         }
     }
 }

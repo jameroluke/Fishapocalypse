@@ -14,9 +14,13 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private Text catchLabel;
         [SerializeField] private CanvasGroup steeringHint;
         [SerializeField] private CanvasGroup preDiveBanner;
+        [SerializeField] private FishingAirborneShootoutController shootoutController;
+        [SerializeField] private CanvasGroup shootoutHeightPanel;
+        [SerializeField] private Text shootoutHeightLabel;
 
         private void Awake()
         {
+            ResolveShootoutController();
             if (castButton != null)
             {
                 castButton.onClick.AddListener(OnCastButtonClicked);
@@ -37,12 +41,16 @@ namespace Fishapocalypse.Fishing
 
         private void Update()
         {
-            if (runController == null || runController.Config == null || depthLabel == null)
+            if (runController == null || runController.Config == null)
             {
                 return;
             }
 
-            depthLabel.text = $"DEPTH  {runController.CurrentDepth:0.0} m / {runController.Config.MaxLineDepth:0} m";
+            if (depthLabel != null)
+            {
+                depthLabel.text = $"DEPTH  {runController.CurrentDepth:0.0} m / {runController.Config.MaxLineDepth:0} m";
+            }
+            RefreshShootoutHeight();
         }
 
         private void OnDisable()
@@ -71,7 +79,10 @@ namespace Fishapocalypse.Fishing
             Text setup,
             Text catches = null,
             CanvasGroup controlsHint = null,
-            CanvasGroup introBanner = null)
+            CanvasGroup introBanner = null,
+            FishingAirborneShootoutController shootout = null,
+            Text shootoutHeight = null,
+            CanvasGroup heightPanel = null)
         {
             if (runController != null)
             {
@@ -93,6 +104,10 @@ namespace Fishapocalypse.Fishing
             catchLabel = catches;
             steeringHint = controlsHint;
             preDiveBanner = introBanner;
+            shootoutController = shootout;
+            shootoutHeightLabel = shootoutHeight;
+            shootoutHeightPanel = heightPanel;
+            ResolveShootoutController();
 
             if (castButton != null)
             {
@@ -120,7 +135,7 @@ namespace Fishapocalypse.Fishing
             RefreshPhase();
         }
 
-private void RefreshPhase()
+        private void RefreshPhase()
         {
             if (runController == null)
             {
@@ -178,9 +193,11 @@ private void RefreshPhase()
             {
                 preDiveBanner.alpha = isPreDive ? 1f : 0f;
             }
+
+            RefreshShootoutHeight();
         }
 
-private void RefreshCatchLabel()
+        private void RefreshCatchLabel()
         {
             if (runController == null || runController.Config == null || catchLabel == null)
             {
@@ -207,6 +224,36 @@ private void RefreshCatchLabel()
                 $"REEL  {runConfig.ReelSpeedMultiplier:0.0}x     " +
                 $"HORIZONTAL  {runConfig.HorizontalSpeed:0.0} m/s     " +
                 $"GRAPPLE CAPACITY  {runConfig.HookCapacity}";
+        }
+
+        private void ResolveShootoutController()
+        {
+            if (shootoutController == null && runController != null)
+            {
+                shootoutController = runController.GetComponent<FishingAirborneShootoutController>();
+            }
+        }
+
+        private void RefreshShootoutHeight()
+        {
+            if (shootoutHeightLabel == null || runController == null) return;
+            bool isShootout = runController.Phase == FishingPhase.AirborneShootout;
+            if (shootoutHeightPanel != null)
+            {
+                shootoutHeightPanel.alpha = isShootout ? 1f : 0f;
+                shootoutHeightPanel.interactable = false;
+                shootoutHeightPanel.blocksRaycasts = false;
+            }
+            else
+            {
+                shootoutHeightLabel.enabled = isShootout;
+            }
+            if (!isShootout) return;
+
+            ResolveShootoutController();
+            shootoutHeightLabel.text = shootoutController != null && shootoutController.CurrentTarget != null
+                ? $"HEIGHT {shootoutController.CurrentTargetHeightMeters:0.0} m"
+                : "HEIGHT -- m";
         }
     }
 }

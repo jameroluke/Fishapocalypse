@@ -2,6 +2,7 @@ using System.Collections;
 using Fishapocalypse.Fishing;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.TestTools;
 
 namespace Fishapocalypse.Tests.PlayMode
@@ -203,6 +204,20 @@ namespace Fishapocalypse.Tests.PlayMode
             FishingAirborneShootoutController shootoutController =
                 testRoot.AddComponent<FishingAirborneShootoutController>();
             shootoutController.Configure(runController, follow: cameraFollow);
+            Text heightLabel = new GameObject("Shootout Height Label", typeof(RectTransform), typeof(Text))
+                .GetComponent<Text>();
+            heightLabel.transform.SetParent(testRoot.transform);
+            FishingPhase1Hud phaseHud = new GameObject("Shared Fishing HUD")
+                .AddComponent<FishingPhase1Hud>();
+            phaseHud.Configure(
+                runController,
+                null,
+                null,
+                null,
+                null,
+                null,
+                shootout: shootoutController,
+                shootoutHeight: heightLabel);
             int targetChangeCount = 0;
             shootoutController.TargetChanged += _ => targetChangeCount++;
 
@@ -219,6 +234,11 @@ namespace Fishapocalypse.Tests.PlayMode
 
             Assert.That(shootoutController.CurrentTarget, Is.SameAs(closestFish));
             Assert.That(cameraFollow.ShootoutTarget, Is.SameAs(closestFish.transform));
+            Assert.That(shootoutController.CurrentTargetHeightMeters,
+                Is.EqualTo(closestFish.AirborneBody.position.y - runController.SurfaceY).Within(0.001f));
+            Assert.That(heightLabel.enabled, Is.True);
+            Assert.That(heightLabel.text,
+                Is.EqualTo($"HEIGHT {shootoutController.CurrentTargetHeightMeters:0.0} m"));
             Assert.That(shootoutController.RemainingFishCount, Is.EqualTo(2));
             Assert.That(targetChangeCount, Is.EqualTo(1));
             fartherFish.AirborneBody.gravityScale = 0f;
@@ -241,6 +261,7 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(shootoutController.CurrentTarget, Is.SameAs(fartherFish),
                 "Focus should transfer when another fish becomes closer to the surface.");
             Assert.That(cameraFollow.ShootoutTarget, Is.SameAs(fartherFish.transform));
+            Assert.That(shootoutController.CurrentTargetHeightMeters, Is.EqualTo(0.25f).Within(0.001f));
             Assert.That(targetChangeCount, Is.EqualTo(2));
 
             fartherFish.AirborneBody.position = new Vector2(0f, 4f);

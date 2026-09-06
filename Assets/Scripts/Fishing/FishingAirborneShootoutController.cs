@@ -60,6 +60,7 @@ namespace Fishapocalypse.Fishing
         public int CurrentRounds { get; private set; }
         public int MagazineCapacity => magazineCapacity;
         public int RemainingFishCount => unresolvedFish.Count;
+        public float CurrentTargetHeightMeters => GetTargetHeightAboveSurface(CurrentTarget);
         public float ReloadProgress => IsReloading ? 1f - reloadRemaining / reloadDuration : 0f;
         public float TotalLaunchWeight { get; private set; }
         public float LastLaunchVelocityScale { get; private set; }
@@ -370,6 +371,7 @@ namespace Fishapocalypse.Fishing
             CurrentTarget = target;
             cameraFollow?.SetShootoutTarget(target != null ? target.transform : null);
             TargetChanged?.Invoke(target);
+            RefreshHud();
         }
 
         private FishingCollectible FindForemostCollectible(Vector2 worldPosition, float tolerance)
@@ -546,6 +548,15 @@ namespace Fishapocalypse.Fishing
         {
             if (ammunitionLabel != null) ammunitionLabel.text = $"{CurrentRounds} / {magazineCapacity}";
             if (reloadLabel != null) reloadLabel.text = IsReloading ? "RELOADING" : string.Empty;
+        }
+
+        private float GetTargetHeightAboveSurface(FishingCollectible target)
+        {
+            if (target == null || runController == null) return 0f;
+            float targetY = target.AirborneBody != null
+                ? target.AirborneBody.position.y
+                : target.transform.position.y;
+            return Mathf.Max(0f, targetY - runController.SurfaceY);
         }
 
         private void CreateRuntimeHud()

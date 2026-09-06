@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: FishingRunConfig
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingRunConfig
   maxLineDepth: 300
-  lineSpeed: 1.5
+  lineSpeed: 3
   reelSpeedMultiplier: 10
   horizontalSpeed: 6
   horizontalLimit: 7.2
