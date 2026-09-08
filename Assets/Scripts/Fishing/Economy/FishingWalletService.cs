@@ -14,6 +14,14 @@ namespace Fishapocalypse.Fishing
         public int hookCapacityTier;
         public int pistolDamageTier;
         public int pistolReloadTier;
+        public string equippedWeaponId = "pistol";
+        public int shotgunDamageTier;
+        public int shotgunSpreadTier;
+        public int shotgunCapacityTier;
+        public int shotgunReloadTier;
+        public int laserDamageTier;
+        public int laserRadiusTier;
+        public int laserFireIntervalTier;
         public List<string> unlockedWeaponIds = new List<string>();
 
         public FishingSaveData Clone()
@@ -27,6 +35,14 @@ namespace Fishapocalypse.Fishing
                 hookCapacityTier = hookCapacityTier,
                 pistolDamageTier = pistolDamageTier,
                 pistolReloadTier = pistolReloadTier,
+                equippedWeaponId = equippedWeaponId,
+                shotgunDamageTier = shotgunDamageTier,
+                shotgunSpreadTier = shotgunSpreadTier,
+                shotgunCapacityTier = shotgunCapacityTier,
+                shotgunReloadTier = shotgunReloadTier,
+                laserDamageTier = laserDamageTier,
+                laserRadiusTier = laserRadiusTier,
+                laserFireIntervalTier = laserFireIntervalTier,
                 unlockedWeaponIds = unlockedWeaponIds == null
                     ? new List<string>()
                     : new List<string>(unlockedWeaponIds)
@@ -178,7 +194,14 @@ namespace Fishapocalypse.Fishing
             if (!catalog.HasTier(FishingProductKind.LineDepth, data.lineDepthTier) ||
                 !catalog.HasTier(FishingProductKind.HookCapacity, data.hookCapacityTier) ||
                 !catalog.HasTier(FishingProductKind.PistolDamage, data.pistolDamageTier) ||
-                !catalog.HasTier(FishingProductKind.PistolReloadTime, data.pistolReloadTier))
+                !catalog.HasTier(FishingProductKind.PistolReloadTime, data.pistolReloadTier) ||
+                !catalog.HasTier(FishingProductKind.ShotgunDamage, data.shotgunDamageTier) ||
+                !catalog.HasTier(FishingProductKind.ShotgunSpread, data.shotgunSpreadTier) ||
+                !catalog.HasTier(FishingProductKind.ShotgunCapacity, data.shotgunCapacityTier) ||
+                !catalog.HasTier(FishingProductKind.ShotgunReloadTime, data.shotgunReloadTier) ||
+                !catalog.HasTier(FishingProductKind.LaserDamage, data.laserDamageTier) ||
+                !catalog.HasTier(FishingProductKind.LaserRadius, data.laserRadiusTier) ||
+                !catalog.HasTier(FishingProductKind.LaserFireInterval, data.laserFireIntervalTier))
             {
                 error = "Fishing save contains an unknown upgrade tier.";
                 return false;
@@ -201,13 +224,26 @@ namespace Fishapocalypse.Fishing
                 }
             }
 
+            if (!weaponIds.Contains(data.equippedWeaponId ?? string.Empty))
+            {
+                error = "Fishing save equipped weapon is not unlocked.";
+                return false;
+            }
+            if ((!weaponIds.Contains("shotgun") && (data.shotgunDamageTier > 0 || data.shotgunSpreadTier > 0 ||
+                    data.shotgunCapacityTier > 0 || data.shotgunReloadTier > 0)) ||
+                (!weaponIds.Contains("laser") && (data.laserDamageTier > 0 || data.laserRadiusTier > 0 ||
+                    data.laserFireIntervalTier > 0)))
+            {
+                error = "Fishing save contains upgrades for a locked weapon.";
+                return false;
+            }
             error = string.Empty;
             return true;
         }
 
         private FishingSaveData CreateDefaults()
         {
-            FishingSaveData data = new FishingSaveData();
+            FishingSaveData data = new FishingSaveData { equippedWeaponId = catalog.DefaultWeaponId };
             data.unlockedWeaponIds.Add(catalog.DefaultWeaponId);
             return data;
         }
@@ -237,24 +273,32 @@ namespace Fishapocalypse.Fishing
         private bool TryMigrate(FishingSaveData source, out FishingSaveData migrated)
         {
             migrated = null;
-            switch (source.version)
+            if (source.version == FishingEconomyCatalog.CurrentSaveVersion)
             {
-                case FishingEconomyCatalog.CurrentSaveVersion:
-                    migrated = source;
-                    return true;
-                case 0:
-                    FishingSaveData versionOne = source.Clone();
-                    versionOne.version = FishingEconomyCatalog.CurrentSaveVersion;
-                    versionOne.lastSettledRunId = versionOne.lastSettledRunId ?? string.Empty;
-                    if (!versionOne.unlockedWeaponIds.Contains(catalog.DefaultWeaponId))
-                        versionOne.unlockedWeaponIds.Insert(0, catalog.DefaultWeaponId);
-                    migrated = versionOne;
-                    Debug.Log("Migrated fishing economy save from version 0 to version 1.");
-                    return true;
-                default:
-                    Debug.LogWarning($"Fishing economy save version {source.version} has no compatible migration.");
-                    return false;
+                migrated = source;
+                return true;
             }
+            if (source.version < 0 || source.version > FishingEconomyCatalog.CurrentSaveVersion)
+            {
+                Debug.LogWarning($"Fishing economy save version {source.version} has no compatible migration.");
+                return false;
+            }
+            migrated = source.Clone();
+            migrated.version = FishingEconomyCatalog.CurrentSaveVersion;
+            for (int i = 0; i < migrated.unlockedWeaponIds.Count; i++)
+                migrated.unlockedWeaponIds[i] = MigrateWeaponId(migrated.unlockedWeaponIds[i]);
+            if (source.version == 0 && !migrated.unlockedWeaponIds.Contains(catalog.DefaultWeaponId))
+                migrated.unlockedWeaponIds.Insert(0, catalog.DefaultWeaponId);
+            migrated.equippedWeaponId = string.IsNullOrEmpty(source.equippedWeaponId)
+                ? catalog.DefaultWeaponId : MigrateWeaponId(source.equippedWeaponId);
+            return true;
+        }
+
+        private static string MigrateWeaponId(string weaponId)
+        {
+            if (weaponId == "revolver") return "shotgun";
+            if (weaponId == "sniper") return "laser";
+            return weaponId;
         }
 
 
@@ -304,6 +348,22 @@ namespace Fishapocalypse.Fishing
         public event Action<int> WalletBalanceChanged;
         public event Action OwnershipChanged;
 
+        public string EquippedWeaponId => state.equippedWeaponId;
+        public bool IsWeaponUnlocked(string weaponId) => !string.IsNullOrEmpty(weaponId) &&
+            state.unlockedWeaponIds.Contains(weaponId);
+
+        public bool TryEquipWeapon(string weaponId)
+        {
+            if (!IsWeaponUnlocked(weaponId)) return false;
+            if (state.equippedWeaponId == weaponId) return true;
+            FishingSaveData candidate = state.Clone();
+            candidate.equippedWeaponId = weaponId;
+            if (!repository.TrySave(candidate, out _)) return false;
+            state = candidate;
+            OwnershipChanged?.Invoke();
+            return true;
+        }
+
         public int WalletBalance => state.walletBalance;
         public string LastSettledRunId => state.lastSettledRunId;
         public int LineDepthTier => state.lineDepthTier;
@@ -328,13 +388,17 @@ namespace Fishapocalypse.Fishing
                 case FishingProductKind.PistolReloadTime: return state.pistolReloadTier >= product.Tier;
                 case FishingProductKind.WeaponUnlock:
                     return state.unlockedWeaponIds.Contains(product.WeaponId);
-                default: return false;
+                default: return GetOwnedTier(product.Kind) >= product.Tier;
             }
         }
 
         public bool HasPrerequisite(FishingEconomyProduct product)
         {
             if (product == null) return false;
+            if (product.Kind != FishingProductKind.WeaponUnlock &&
+                !string.IsNullOrEmpty(product.WeaponId) && !IsWeaponUnlocked(product.WeaponId)) return false;
+            if (product.Kind != FishingProductKind.WeaponUnlock && product.Tier > 0 &&
+                GetOwnedTier(product.Kind) != product.Tier - 1) return false;
             if (product.Tier == 0 && string.IsNullOrEmpty(product.PrerequisiteProductId)) return true;
             if (!string.IsNullOrEmpty(product.PrerequisiteProductId))
             {
@@ -421,7 +485,7 @@ namespace Fishapocalypse.Fishing
             return FishingPurchaseResult.Success(product.ProductId, product.Price, state.walletBalance);
         }
 
-        private int GetOwnedTier(FishingProductKind kind)
+        public int GetOwnedTier(FishingProductKind kind)
         {
             switch (kind)
             {
@@ -429,6 +493,13 @@ namespace Fishapocalypse.Fishing
                 case FishingProductKind.HookCapacity: return state.hookCapacityTier;
                 case FishingProductKind.PistolDamage: return state.pistolDamageTier;
                 case FishingProductKind.PistolReloadTime: return state.pistolReloadTier;
+                case FishingProductKind.ShotgunDamage: return state.shotgunDamageTier;
+                case FishingProductKind.ShotgunSpread: return state.shotgunSpreadTier;
+                case FishingProductKind.ShotgunCapacity: return state.shotgunCapacityTier;
+                case FishingProductKind.ShotgunReloadTime: return state.shotgunReloadTier;
+                case FishingProductKind.LaserDamage: return state.laserDamageTier;
+                case FishingProductKind.LaserRadius: return state.laserRadiusTier;
+                case FishingProductKind.LaserFireInterval: return state.laserFireIntervalTier;
                 default: return -1;
             }
         }
@@ -441,6 +512,13 @@ namespace Fishapocalypse.Fishing
                 case FishingProductKind.HookCapacity: target.hookCapacityTier = product.Tier; break;
                 case FishingProductKind.PistolDamage: target.pistolDamageTier = product.Tier; break;
                 case FishingProductKind.PistolReloadTime: target.pistolReloadTier = product.Tier; break;
+                case FishingProductKind.ShotgunDamage: target.shotgunDamageTier = product.Tier; break;
+                case FishingProductKind.ShotgunSpread: target.shotgunSpreadTier = product.Tier; break;
+                case FishingProductKind.ShotgunCapacity: target.shotgunCapacityTier = product.Tier; break;
+                case FishingProductKind.ShotgunReloadTime: target.shotgunReloadTier = product.Tier; break;
+                case FishingProductKind.LaserDamage: target.laserDamageTier = product.Tier; break;
+                case FishingProductKind.LaserRadius: target.laserRadiusTier = product.Tier; break;
+                case FishingProductKind.LaserFireInterval: target.laserFireIntervalTier = product.Tier; break;
                 case FishingProductKind.WeaponUnlock: target.unlockedWeaponIds.Add(product.WeaponId); break;
             }
         }

@@ -12,6 +12,8 @@ namespace Fishapocalypse.Fishing
         [SerializeField, Min(0.01f)] private float smoothTime = 0.2f;
         [Tooltip("Seconds to ease from the current framing into centered reel follow. Zero centers immediately.")]
         [SerializeField, Min(0f)] private float reelTransitionDuration = 0.35f;
+        [Tooltip("Seconds to ease into a new airborne fish's framing while tracking its movement immediately. Zero centers immediately.")]
+        [SerializeField, Min(0f)] private float shootoutTransitionDuration = 0.2f;
         [SerializeField, Min(0f)] private float tensionShakeMagnitude = 0.06f;
         [SerializeField, Min(0.01f)] private float tensionShakeFrequency = 22f;
 
@@ -22,6 +24,8 @@ namespace Fishapocalypse.Fishing
         private Transform shootoutTarget;
         private Vector3 preShootoutPosition;
         private float shootoutVelocity;
+        private float shootoutStartOffset;
+        private float shootoutTransitionElapsed;
         private Action restoreCompleted;
         private bool wasReeling;
         private Vector2 reelStartOffset;
@@ -115,9 +119,11 @@ namespace Fishapocalypse.Fishing
 
         public void SetShootoutTarget(Transform newTarget)
         {
-            if (IsShootoutMode)
+            if (IsShootoutMode && shootoutTarget != newTarget)
             {
                 shootoutTarget = newTarget;
+                shootoutStartOffset = newTarget != null ? transform.position.y - newTarget.position.y : 0f;
+                shootoutTransitionElapsed = 0f;
             }
         }
 
@@ -143,7 +149,19 @@ namespace Fishapocalypse.Fishing
                 : shootoutTarget != null ? shootoutTarget.position.y : current.y;
             current.x = preShootoutPosition.x;
             current.z = preShootoutPosition.z;
-            current.y = Mathf.SmoothDamp(current.y, desiredY, ref shootoutVelocity, smoothTime);
+            if (IsRestoringShootout)
+            {
+                current.y = Mathf.SmoothDamp(current.y, desiredY, ref shootoutVelocity, smoothTime);
+            }
+            else if (shootoutTarget != null)
+            {
+                // Ease the framing offset, not the moving fish: damping its position trails fast launches.
+                shootoutTransitionElapsed += Time.deltaTime;
+                float progress = shootoutTransitionDuration > 0f
+                    ? Mathf.Clamp01(shootoutTransitionElapsed / shootoutTransitionDuration)
+                    : 1f;
+                current.y = desiredY + Mathf.Lerp(shootoutStartOffset, 0f, Mathf.SmoothStep(0f, 1f, progress));
+            }
             transform.position = current;
 
             if (!IsRestoringShootout || Mathf.Abs(current.y - desiredY) > 0.01f)

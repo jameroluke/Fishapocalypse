@@ -79,9 +79,19 @@ namespace Fishapocalypse.Fishing
             return new FishingRuntimeStats(maxDepth, hookCapacity, pistolDamage, reloadTime);
         }
 
+        public string EquippedWeaponId => wallet != null ? wallet.EquippedWeaponId : "pistol";
+        public bool IsWeaponUnlocked(string weaponId) => wallet != null ? wallet.IsWeaponUnlocked(weaponId) : weaponId == "pistol";
+        public bool TryEquipWeapon(string weaponId) => wallet != null && wallet.TryEquipWeapon(weaponId);
+        public float ResolveWeaponEffect(FishingProductKind kind, float fallback)
+        {
+            return wallet != null && catalog.TryGetTierEffect(kind, wallet.GetOwnedTier(kind), out float value)
+                ? value : fallback;
+        }
+
         public bool CanAfford(int price) => wallet != null && wallet.CanAfford(price);
         public bool IsProductOwned(FishingEconomyProduct product) => wallet != null && wallet.IsProductOwned(product);
         public bool HasPrerequisite(FishingEconomyProduct product) => wallet != null && wallet.HasPrerequisite(product);
+        public int GetOwnedTier(FishingProductKind kind) => wallet != null ? wallet.GetOwnedTier(kind) : -1;
 
         public FishingSettlementResult TrySettle(FishingRunSummary summary, int payoutMultiplier = 1)
         {

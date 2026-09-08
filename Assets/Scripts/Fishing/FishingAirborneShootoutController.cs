@@ -44,6 +44,17 @@ namespace Fishapocalypse.Fishing
         private bool enabledPointerPressAction;
         private float reloadRemaining;
         private bool completionEmitted;
+        private string equippedWeaponId = "pistol";
+        private int weaponDamage = 1;
+        private int weaponCapacity;
+        private float weaponReloadTime;
+        private float shotRadius;
+        private float fireInterval;
+        private float nextLaserShotTime;
+        private bool triggerHeld;
+        private Vector2 triggerPosition;
+        private bool triggerUsesTouch;
+        private readonly HashSet<FishingCollectible> areaHits = new HashSet<FishingCollectible>();
 
         public event Action ShootoutStarted;
         public event Action ShootoutCompleted;
@@ -52,6 +63,18 @@ namespace Fishapocalypse.Fishing
 
         public event Action<FishingCollectible> TargetChanged;
         public event Action<int> AmmunitionChanged;
+        public event Action<string> WeaponChanged;
+        public event Action ShotFired;
+
+        public string EquippedWeaponId => IsActive ? equippedWeaponId : Economy != null && Economy.IsReady ? Economy.EquippedWeaponId : "pistol";
+        private FishingEconomyController Economy => runController != null ? runController.EconomyController : null;
+        public RectTransform Crosshair => crosshair;
+        public Camera WorldCamera => worldCamera;
+        public bool IsLaserFiring => IsActive && !IsCompleting && EquippedWeaponId == "laser" && triggerHeld;
+        public int EffectiveDamage => IsActive ? weaponDamage : ResolveDamage();
+        public int EffectiveMagazineCapacity => IsActive ? weaponCapacity : ResolveCapacity();
+        public float EffectiveShotRadius => IsActive ? shotRadius : ResolveRadius();
+        public float EffectiveFireInterval => IsActive ? fireInterval : WeaponEffect(FishingProductKind.LaserFireInterval, 0.2f);
 
         public FishingRunController RunController => runController;
         public Transform AirborneRoot => airborneRoot != null ? airborneRoot : transform;
@@ -61,7 +84,7 @@ namespace Fishapocalypse.Fishing
         public bool IsCompleting { get; private set; }
         public bool IsReloading => IsActive && !IsCompleting && reloadRemaining > 0f;
         public int CurrentRounds { get; private set; }
-        public int MagazineCapacity => magazineCapacity;
+        public int MagazineCapacity => EffectiveMagazineCapacity;
         public int RemainingFishCount => unresolvedFish.Count;
         public float CurrentTargetHeightMeters => GetTargetHeightAboveSurface(CurrentTarget);
         public float ReloadProgress => IsReloading ? 1f - reloadRemaining / EffectiveReloadDuration : 0f;
@@ -69,10 +92,11 @@ namespace Fishapocalypse.Fishing
             runController.EconomyController != null && runController.EconomyController.IsReady
                 ? runController.EffectivePistolDamage
                 : pistolDamage;
-        public float EffectiveReloadDuration => runController != null &&
+        private float PistolReloadDuration => runController != null &&
             runController.EconomyController != null && runController.EconomyController.IsReady
                 ? runController.EffectivePistolReloadTime
                 : reloadDuration;
+        public float EffectiveReloadDuration => IsActive ? weaponReloadTime : ResolveReloadTime();
         public float TotalLaunchWeight { get; private set; }
         public float LastLaunchVelocityScale { get; private set; }
 
@@ -114,6 +138,7 @@ namespace Fishapocalypse.Fishing
             if (!IsActive || IsCompleting) return;
             UpdateCrosshair();
             UpdateReload();
+            UpdateHeldTrigger();
             ResolveEscapedFish();
             if (unresolvedFish.Count > 0)
             {
@@ -131,6 +156,7 @@ namespace Fishapocalypse.Fishing
 
         private void OnDisable()
         {
+            triggerHeld = false;
             UnsubscribeFromRunController();
             UnbindInput();
             SetHudVisible(false);
@@ -156,6 +182,7 @@ namespace Fishapocalypse.Fishing
                 runController.Phase != FishingPhase.SurfaceLaunch || IsActive) return false;
 
             ResetRuntimeState();
+            CaptureWeaponStats();
             TotalLaunchWeight = runController.TotalCaughtWeight;
             LastLaunchVelocityScale = runController.Config.GetLaunchVelocityScale(TotalLaunchWeight);
             cameraFollow?.BeginShootoutFollow();
@@ -181,7 +208,7 @@ namespace Fishapocalypse.Fishing
             }
 
             IsActive = true;
-            CurrentRounds = magazineCapacity;
+            CurrentRounds = weaponCapacity;
             if (!runController.EnterAirborneShootout())
             {
                 IsActive = false;
@@ -210,8 +237,13 @@ namespace Fishapocalypse.Fishing
                     new Vector3(screenPosition.x + mobileHitTolerancePixels, screenPosition.y, cameraDistance));
                 worldTolerance = Mathf.Abs(edge.x - world.x);
             }
-            FishingCollectible hit = FindForemostCollectible(world, worldTolerance);
-            if (hit != null) ApplyHit(hit);
+            if (EquippedWeaponId == "pistol")
+            {
+                FishingCollectible hit = FindForemostCollectible(world, worldTolerance);
+                if (hit != null) ApplyHit(hit);
+            }
+            else ApplyAreaShot(world, EffectiveShotRadius);
+            ShotFired?.Invoke();
             return true;
         }
 
@@ -220,7 +252,95 @@ namespace Fishapocalypse.Fishing
             if (!CanFire()) return false;
             ConsumeRound();
             if (collectible != null && collectible.IsAirborne) ApplyHit(collectible);
+            ShotFired?.Invoke();
             return true;
+        }
+
+        public bool TryEquipWeapon(string weaponId)
+        {
+            if (runController == null || runController.Phase != FishingPhase.PreDive || IsActive ||
+                Economy == null || !Economy.TryEquipWeapon(weaponId)) return false;
+            WeaponChanged?.Invoke(weaponId);
+            RefreshHud();
+            return true;
+        }
+
+        public void SetTriggerHeld(bool held, Vector2 screenPosition, bool useMobileTolerance = false)
+        {
+            triggerPosition = screenPosition;
+            triggerUsesTouch = useMobileTolerance;
+            triggerHeld = held && IsActive && !IsCompleting && EquippedWeaponId == "laser";
+        }
+
+        private void OnPointerCanceled(InputAction.CallbackContext context) => triggerHeld = false;
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) triggerHeld = false;
+        }
+
+        private void UpdateHeldTrigger()
+        {
+            if (!triggerHeld) return;
+            if (pointerPositionAction != null) triggerPosition = pointerPositionAction.ReadValue<Vector2>();
+            TryShootScreenPosition(triggerPosition, triggerUsesTouch);
+        }
+
+        private float WeaponEffect(FishingProductKind kind, float fallback) =>
+            Economy != null && Economy.IsReady ? Economy.ResolveWeaponEffect(kind, fallback) : fallback;
+
+        private int ResolveDamage() => EquippedWeaponId == "shotgun"
+            ? Mathf.Max(1, Mathf.RoundToInt(WeaponEffect(FishingProductKind.ShotgunDamage, 1f)))
+            : EquippedWeaponId == "laser"
+                ? Mathf.Max(1, Mathf.RoundToInt(WeaponEffect(FishingProductKind.LaserDamage, 1f)))
+                : EffectivePistolDamage;
+
+        private int ResolveCapacity() => EquippedWeaponId == "shotgun"
+            ? Mathf.Max(1, Mathf.RoundToInt(WeaponEffect(FishingProductKind.ShotgunCapacity, 2f)))
+            : EquippedWeaponId == "laser" ? 0 : magazineCapacity;
+
+        private float ResolveRadius() => EquippedWeaponId == "shotgun"
+            ? Mathf.Max(0.01f, WeaponEffect(FishingProductKind.ShotgunSpread, 1.5f))
+            : EquippedWeaponId == "laser" ? Mathf.Max(0.01f, WeaponEffect(FishingProductKind.LaserRadius, 0.35f)) : 0f;
+
+        private float ResolveReloadTime() => EquippedWeaponId == "shotgun"
+            ? Mathf.Max(0.01f, WeaponEffect(FishingProductKind.ShotgunReloadTime, 1.5f)) : PistolReloadDuration;
+
+        private void CaptureWeaponStats()
+        {
+            // Resolve before IsActive is set, then keep this loadout stable for the shootout.
+            equippedWeaponId = EquippedWeaponId;
+            weaponDamage = ResolveDamage();
+            weaponCapacity = ResolveCapacity();
+            weaponReloadTime = ResolveReloadTime();
+            shotRadius = ResolveRadius();
+            fireInterval = Mathf.Max(0.01f, WeaponEffect(FishingProductKind.LaserFireInterval, 0.2f));
+        }
+
+        private void ApplyAreaShot(Vector2 worldPosition, float radius)
+        {
+            hitBuffer.Clear();
+            areaHits.Clear();
+            ContactFilter2D filter = new ContactFilter2D();
+            filter.SetLayerMask(shootableLayers);
+            filter.useTriggers = true;
+            Physics2D.OverlapCircle(worldPosition, radius, filter, hitBuffer);
+            for (int i = 0; i < hitBuffer.Count; i++)
+            {
+                FishingCollectible hit = hitBuffer[i] != null ? hitBuffer[i].GetComponentInParent<FishingCollectible>() : null;
+                if (hit != null && hit.IsAirborne && !hit.IsResolved && airborneItems.Contains(hit)) areaHits.Add(hit);
+            }
+            // Compound fish colliders must receive damage only once per shot/tick.
+            // Resolve hazards before the final fish can finish and settle this shootout.
+            foreach (FishingCollectible hit in areaHits)
+            {
+                if (hit.Kind == FishingCollectibleKind.SoftHazard) ApplyHit(hit);
+            }
+            foreach (FishingCollectible hit in areaHits)
+            {
+                if (!IsActive || IsCompleting) break;
+                if (hit.Kind == FishingCollectibleKind.Fish) ApplyHit(hit);
+            }
         }
 
         public int ConstrainAirborneItemsToCamera()
@@ -284,11 +404,17 @@ namespace Fishapocalypse.Fishing
         private bool CanFire()
         {
             return IsActive && !IsCompleting && runController != null &&
-                runController.Phase == FishingPhase.AirborneShootout && !IsReloading && CurrentRounds > 0;
+                runController.Phase == FishingPhase.AirborneShootout && !IsReloading &&
+                (EquippedWeaponId == "laser" ? Time.time >= nextLaserShotTime : CurrentRounds > 0);
         }
 
         private void ConsumeRound()
         {
+            if (EquippedWeaponId == "laser")
+            {
+                nextLaserShotTime = Time.time + fireInterval;
+                return;
+            }
             CurrentRounds--;
             Debug.Log($"Shot fired. Rounds remaining: {CurrentRounds}.", this);
             AmmunitionChanged?.Invoke(CurrentRounds);
@@ -314,7 +440,7 @@ namespace Fishapocalypse.Fishing
             }
 
             if (!unresolvedFish.Contains(collectible) ||
-                !collectible.TryApplyPistolDamage(EffectivePistolDamage, out bool eliminated)) return;
+                !collectible.TryApplyPistolDamage(EffectiveDamage, out bool eliminated)) return;
             Debug.Log($"Shot hit fish: {collectible.DisplayName}. Eliminated: {eliminated}.", collectible);
             if (!eliminated) return;
 
@@ -435,7 +561,7 @@ namespace Fishapocalypse.Fishing
             reloadRemaining = Mathf.Max(0f, reloadRemaining - Time.deltaTime);
             if (reloadRemaining == 0f)
             {
-                CurrentRounds = magazineCapacity;
+                CurrentRounds = EffectiveMagazineCapacity;
                 AmmunitionChanged?.Invoke(CurrentRounds);
             }
             RefreshHud();
@@ -445,6 +571,7 @@ namespace Fishapocalypse.Fishing
         {
             if (IsCompleting || completionEmitted) return;
             IsCompleting = true;
+            triggerHeld = false;
             reloadRemaining = 0f;
             SetHudVisible(false);
             if (cameraFollow != null) cameraFollow.RestoreFromShootout(FinishCompletion);
@@ -467,6 +594,11 @@ namespace Fishapocalypse.Fishing
         {
             if (!IsActive || IsCompleting || pointerPositionAction == null) return;
             bool isTouch = context.control != null && context.control.device is Touchscreen;
+            if (EquippedWeaponId == "laser")
+            {
+                SetTriggerHeld(true, pointerPositionAction.ReadValue<Vector2>(), isTouch);
+                return;
+            }
             TryShootScreenPosition(pointerPositionAction.ReadValue<Vector2>(), isTouch);
         }
 
@@ -489,11 +621,14 @@ namespace Fishapocalypse.Fishing
             enabledPointerPositionAction = EnableIfNeeded(pointerPositionAction);
             enabledPointerPressAction = EnableIfNeeded(pointerPressAction);
             pointerPressAction.performed += OnPointerPerformed;
+            pointerPressAction.canceled += OnPointerCanceled;
         }
 
         private void UnbindInput()
         {
             if (pointerPressAction != null) pointerPressAction.performed -= OnPointerPerformed;
+            if (pointerPressAction != null) pointerPressAction.canceled -= OnPointerCanceled;
+            triggerHeld = false;
             if (enabledPointerPositionAction) pointerPositionAction?.Disable();
             if (enabledPointerPressAction) pointerPressAction?.Disable();
             enabledPointerPositionAction = false;
@@ -550,6 +685,8 @@ namespace Fishapocalypse.Fishing
             IsCompleting = false;
             completionEmitted = false;
             reloadRemaining = 0f;
+            triggerHeld = false;
+            nextLaserShotTime = 0f;
         }
 
         private static int CountLaunchableItems(IReadOnlyList<FishingCollectible> items)
@@ -570,7 +707,8 @@ namespace Fishapocalypse.Fishing
 
         private void RefreshHud()
         {
-            if (ammunitionLabel != null) ammunitionLabel.text = $"{CurrentRounds} / {magazineCapacity}";
+            if (ammunitionLabel != null) ammunitionLabel.text = EquippedWeaponId == "laser"
+                ? "LASER  ∞" : $"{EquippedWeaponId.ToUpperInvariant()}  {CurrentRounds} / {EffectiveMagazineCapacity}";
             if (reloadLabel != null) reloadLabel.text = IsReloading ? "RELOADING" : string.Empty;
         }
 

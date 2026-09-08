@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c8ce7604032e9ca4382b0044fddca5e8, type: 3}
   m_Name: FishingEconomyCatalog
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingEconomyCatalog
-  saveVersion: 1
+  saveVersion: 2
   defaultWeaponId: pistol
   products:
   - productId: line_depth_0
@@ -167,19 +167,243 @@ MonoBehaviour:
     effectValue: 0
     prerequisiteProductId: 
     weaponId: pistol
-  - productId: weapon_revolver
-    displayName: Revolver
+  - productId: weapon_shotgun
+    displayName: Shotgun
     kind: 4
     tier: 1
     price: 1500
     effectValue: 0
     prerequisiteProductId: weapon_pistol
-    weaponId: revolver
-  - productId: weapon_sniper
-    displayName: Sniper
+    weaponId: shotgun
+  - productId: weapon_laser
+    displayName: Laser
     kind: 4
     tier: 2
     price: 3500
     effectValue: 0
-    prerequisiteProductId: weapon_revolver
-    weaponId: sniper
+    prerequisiteProductId: weapon_shotgun
+    weaponId: laser
+  - productId: shotgun_damage_0
+    displayName: Shotgun Damage 1
+    kind: 5
+    tier: 0
+    price: 0
+    effectValue: 1
+    prerequisiteProductId: weapon_shotgun
+    weaponId: shotgun
+  - productId: shotgun_damage_1
+    displayName: Shotgun Damage 2
+    kind: 5
+    tier: 1
+    price: 600
+    effectValue: 2
+    prerequisiteProductId: shotgun_damage_0
+    weaponId: shotgun
+  - productId: shotgun_damage_2
+    displayName: Shotgun Damage 3
+    kind: 5
+    tier: 2
+    price: 1300
+    effectValue: 3
+    prerequisiteProductId: shotgun_damage_1
+    weaponId: shotgun
+  - productId: shotgun_damage_3
+    displayName: Shotgun Damage 4
+    kind: 5
+    tier: 3
+    price: 2400
+    effectValue: 4
+    prerequisiteProductId: shotgun_damage_2
+    weaponId: shotgun
+  - productId: shotgun_spread_0
+    displayName: Shotgun Spread 1.5
+    kind: 6
+    tier: 0
+    price: 0
+    effectValue: 1.5
+    prerequisiteProductId: weapon_shotgun
+    weaponId: shotgun
+  - productId: shotgun_spread_1
+    displayName: Shotgun Spread 1.8
+    kind: 6
+    tier: 1
+    price: 400
+    effectValue: 1.8
+    prerequisiteProductId: shotgun_spread_0
+    weaponId: shotgun
+  - productId: shotgun_spread_2
+    displayName: Shotgun Spread 2.1
+    kind: 6
+    tier: 2
+    price: 900
+    effectValue: 2.1
+    prerequisiteProductId: shotgun_spread_1
+    weaponId: shotgun
+  - productId: shotgun_spread_3
+    displayName: Shotgun Spread 2.5
+    kind: 6
+    tier: 3
+    price: 1700
+    effectValue: 2.5
+    prerequisiteProductId: shotgun_spread_2
+    weaponId: shotgun
+  - productId: shotgun_capacity_0
+    displayName: Shotgun Shells 2
+    kind: 7
+    tier: 0
+    price: 0
+    effectValue: 2
+    prerequisiteProductId: weapon_shotgun
+    weaponId: shotgun
+  - productId: shotgun_capacity_1
+    displayName: Shotgun Shells 3
+    kind: 7
+    tier: 1
+    price: 700
+    effectValue: 3
+    prerequisiteProductId: shotgun_capacity_0
+    weaponId: shotgun
+  - productId: shotgun_capacity_2
+    displayName: Shotgun Shells 4
+    kind: 7
+    tier: 2
+    price: 1500
+    effectValue: 4
+    prerequisiteProductId: shotgun_capacity_1
+    weaponId: shotgun
+  - productId: shotgun_capacity_3
+    displayName: Shotgun Shells 5
+    kind: 7
+    tier: 3
+    price: 2600
+    effectValue: 5
+    prerequisiteProductId: shotgun_capacity_2
+    weaponId: shotgun
+  - productId: shotgun_reload_0
+    displayName: Shotgun Reload 1.5
+    kind: 8
+    tier: 0
+    price: 0
+    effectValue: 1.5
+    prerequisiteProductId: weapon_shotgun
+    weaponId: shotgun
+  - productId: shotgun_reload_1
+    displayName: Shotgun Reload 1.25
+    kind: 8
+    tier: 1
+    price: 350
+    effectValue: 1.25
+    prerequisiteProductId: shotgun_reload_0
+    weaponId: shotgun
+  - productId: shotgun_reload_2
+    displayName: Shotgun Reload 1
+    kind: 8
+    tier: 2
+    price: 800
+    effectValue: 1
+    prerequisiteProductId: shotgun_reload_1
+    weaponId: shotgun
+  - productId: shotgun_reload_3
+    displayName: Shotgun Reload 0.75
+    kind: 8
+    tier: 3
+    price: 1500
+    effectValue: 0.75
+    prerequisiteProductId: shotgun_reload_2
+    weaponId: shotgun
+  - productId: laser_damage_0
+    displayName: Laser Damage 1
+    kind: 9
+    tier: 0
+    price: 0
+    effectValue: 1
+    prerequisiteProductId: weapon_laser
+    weaponId: laser
+  - productId: laser_damage_1
+    displayName: Laser Damage 2
+    kind: 9
+    tier: 1
+    price: 800
+    effectValue: 2
+    prerequisiteProductId: laser_damage_0
+    weaponId: laser
+  - productId: laser_damage_2
+    displayName: Laser Damage 3
+    kind: 9
+    tier: 2
+    price: 1700
+    effectValue: 3
+    prerequisiteProductId: laser_damage_1
+    weaponId: laser
+  - productId: laser_damage_3
+    displayName: Laser Damage 4
+    kind: 9
+    tier: 3
+    price: 3000
+    effectValue: 4
+    prerequisiteProductId: laser_damage_2
+    weaponId: laser
+  - productId: laser_radius_0
+    displayName: Laser Radius 0.35
+    kind: 10
+    tier: 0
+    price: 0
+    effectValue: 0.35
+    prerequisiteProductId: weapon_laser
+    weaponId: laser
+  - productId: laser_radius_1
+    displayName: Laser Radius 0.55
+    kind: 10
+    tier: 1
+    price: 600
+    effectValue: 0.55
+    prerequisiteProductId: laser_radius_0
+    weaponId: laser
+  - productId: laser_radius_2
+    displayName: Laser Radius 0.8
+    kind: 10
+    tier: 2
+    price: 1300
+    effectValue: 0.8
+    prerequisiteProductId: laser_radius_1
+    weaponId: laser
+  - productId: laser_radius_3
+    displayName: Laser Radius 1.1
+    kind: 10
+    tier: 3
+    price: 2400
+    effectValue: 1.1
+    prerequisiteProductId: laser_radius_2
+    weaponId: laser
+  - productId: laser_fire_interval_0
+    displayName: Laser Tick Interval 0.2
+    kind: 11
+    tier: 0
+    price: 0
+    effectValue: 0.2
+    prerequisiteProductId: weapon_laser
+    weaponId: laser
+  - productId: laser_fire_interval_1
+    displayName: Laser Tick Interval 0.16
+    kind: 11
+    tier: 1
+    price: 700
+    effectValue: 0.16
+    prerequisiteProductId: laser_fire_interval_0
+    weaponId: laser
+  - productId: laser_fire_interval_2
+    displayName: Laser Tick Interval 0.12
+    kind: 11
+    tier: 2
+    price: 1500
+    effectValue: 0.12
+    prerequisiteProductId: laser_fire_interval_1
+    weaponId: laser
+  - productId: laser_fire_interval_3
+    displayName: Laser Tick Interval 0.08
+    kind: 11
+    tier: 3
+    price: 2700
+    effectValue: 0.08
+    prerequisiteProductId: laser_fire_interval_2
+    weaponId: laser

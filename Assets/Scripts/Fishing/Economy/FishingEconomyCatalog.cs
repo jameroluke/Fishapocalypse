@@ -29,7 +29,7 @@ namespace Fishapocalypse.Fishing
     [CreateAssetMenu(fileName = "FishingEconomyCatalog", menuName = "Fishapocalypse/Fishing Economy Catalog")]
     public sealed class FishingEconomyCatalog : ScriptableObject
     {
-        public const int CurrentSaveVersion = 1;
+        public const int CurrentSaveVersion = 2;
 
         [SerializeField, Min(1)] private int saveVersion = CurrentSaveVersion;
         [SerializeField] private string defaultWeaponId = "pistol";
@@ -49,16 +49,31 @@ namespace Fishapocalypse.Fishing
             return productsById.TryGetValue(productId ?? string.Empty, out product);
         }
 
-        public bool TryGetTierEffect(FishingProductKind kind, int tier, out float effectValue)
+        public bool TryGetTierProduct(
+            FishingProductKind kind,
+            int tier,
+            out FishingEconomyProduct product)
         {
             for (int i = 0; i < products.Count; i++)
             {
-                FishingEconomyProduct product = products[i];
-                if (product != null && product.Kind == kind && product.Tier == tier)
+                FishingEconomyProduct candidate = products[i];
+                if (candidate != null && candidate.Kind == kind && candidate.Tier == tier)
                 {
-                    effectValue = product.EffectValue;
+                    product = candidate;
                     return true;
                 }
+            }
+
+            product = null;
+            return false;
+        }
+
+        public bool TryGetTierEffect(FishingProductKind kind, int tier, out float effectValue)
+        {
+            if (TryGetTierProduct(kind, tier, out FishingEconomyProduct product))
+            {
+                effectValue = product.EffectValue;
+                return true;
             }
 
             effectValue = 0f;
@@ -110,7 +125,9 @@ namespace Fishapocalypse.Fishing
                     return false;
                 }
                 if (string.IsNullOrWhiteSpace(product.DisplayName) || product.Tier < 0 ||
-                    product.Price < 0 || product.EffectValue < 0f)
+                    product.Price < 0 || product.EffectValue < 0f ||
+                    float.IsNaN(product.EffectValue) || float.IsInfinity(product.EffectValue) ||
+                    !Enum.IsDefined(typeof(FishingProductKind), product.Kind))
                 {
                     error = $"Economy product '{product.ProductId}' has invalid values.";
                     return false;
@@ -128,7 +145,14 @@ namespace Fishapocalypse.Fishing
                 FishingProductKind.LineDepth,
                 FishingProductKind.HookCapacity,
                 FishingProductKind.PistolDamage,
-                FishingProductKind.PistolReloadTime
+                FishingProductKind.PistolReloadTime,
+                FishingProductKind.ShotgunDamage,
+                FishingProductKind.ShotgunSpread,
+                FishingProductKind.ShotgunCapacity,
+                FishingProductKind.ShotgunReloadTime,
+                FishingProductKind.LaserDamage,
+                FishingProductKind.LaserRadius,
+                FishingProductKind.LaserFireInterval
             };
             for (int i = 0; i < tierKinds.Length; i++)
             {

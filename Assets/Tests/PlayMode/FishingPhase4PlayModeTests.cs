@@ -277,6 +277,109 @@ namespace Fishapocalypse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator LowGravityFishStaysCenteredThroughoutAscentAndDescent()
+        {
+            JsonUtility.FromJsonOverwrite(
+                "{\"baseLaunchVelocity\":{\"x\":0.0,\"y\":35.0}," +
+                "\"airborneGravityScale\":0.45,\"launchHorizontalSpread\":0.0," +
+                "\"minimumAirborneApexHeight\":0.0}", config);
+            FishingRunController runController = CreateConfiguredController(
+                out FishingHookMotor motor, out _);
+            GameObject cameraObject = new GameObject("Low Gravity Shootout Camera");
+            cameraObject.transform.SetParent(testRoot.transform);
+            cameraObject.transform.position = new Vector3(0f, -6f, -10f);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 5f;
+            FishingCameraFollow cameraFollow = cameraObject.AddComponent<FishingCameraFollow>();
+            JsonUtility.FromJsonOverwrite(
+                "{\"shootoutTransitionDuration\":0.2,\"tensionShakeMagnitude\":0.0}", cameraFollow);
+            cameraFollow.Configure(motor.transform, runController);
+            FishingAirborneShootoutController shootoutController =
+                testRoot.AddComponent<FishingAirborneShootoutController>();
+            shootoutController.Configure(runController, follow: cameraFollow);
+            FishingCollectible fish = CreateCollectible("Low Gravity Fish", FishingCollectibleKind.Fish, 0f);
+            runController.TryCast();
+            runController.TryCollect(fish);
+            fish.transform.position = new Vector3(0f, 1f, 0f);
+            BeginSurfaceLaunch(runController, motor);
+            yield return null;
+
+            Assert.That(cameraFollow.ShootoutTarget, Is.SameAs(fish.transform));
+            Assert.That(fish.AirborneBody.gravityScale, Is.EqualTo(0.45f));
+            Assert.That(fish.AirborneBody.interpolation, Is.EqualTo(RigidbodyInterpolation2D.Interpolate));
+            float flightDuration = config.GetLaunchVelocity(fish.Weight, 0f).y /
+                (Mathf.Abs(Physics2D.gravity.y) * config.AirborneGravityScale) + 1f;
+            float startTime = Time.time;
+            bool observedAscent = false;
+            bool observedDescent = false;
+            while (Time.time - startTime < flightDuration)
+            {
+                yield return new WaitForEndOfFrame();
+                if (Time.time - startTime >= 0.25f)
+                {
+                    Assert.That(camera.WorldToViewportPoint(fish.transform.position).y,
+                        Is.EqualTo(0.5f).Within(0.005f),
+                        "The rendered fish must stay centered after the brief acquisition, including sustained fast flight.");
+                    observedAscent |= fish.AirborneBody.linearVelocity.y > 1f;
+                    observedDescent |= fish.AirborneBody.linearVelocity.y < -1f;
+                }
+                yield return null;
+            }
+
+            Assert.That(observedAscent, Is.True);
+            Assert.That(observedDescent, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchingToMovingFishCentersWithinConfiguredTransition()
+        {
+            JsonUtility.FromJsonOverwrite(
+                "{\"baseLaunchVelocity\":{\"x\":0.0,\"y\":35.0}," +
+                "\"airborneGravityScale\":0.45,\"launchHorizontalSpread\":0.0}", config);
+            FishingRunController runController = CreateConfiguredController(
+                out FishingHookMotor motor, out _);
+            GameObject cameraObject = new GameObject("Retargeting Shootout Camera");
+            cameraObject.transform.SetParent(testRoot.transform);
+            cameraObject.transform.position = new Vector3(0f, -6f, -10f);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 5f;
+            FishingCameraFollow cameraFollow = cameraObject.AddComponent<FishingCameraFollow>();
+            JsonUtility.FromJsonOverwrite(
+                "{\"shootoutTransitionDuration\":0.2,\"tensionShakeMagnitude\":0.0}", cameraFollow);
+            cameraFollow.Configure(motor.transform, runController);
+            FishingAirborneShootoutController shootoutController =
+                testRoot.AddComponent<FishingAirborneShootoutController>();
+            shootoutController.Configure(runController, follow: cameraFollow);
+            FishingCollectible firstFish = CreateCollectible("First Moving Fish", FishingCollectibleKind.Fish, 0f);
+            FishingCollectible nextFish = CreateCollectible("Next Moving Fish", FishingCollectibleKind.Fish, 0f);
+            firstFish.ConfigureCombat(1, 0, 0);
+            runController.TryCast();
+            runController.TryCollect(firstFish);
+            runController.TryCollect(nextFish);
+            firstFish.transform.position = new Vector3(0f, 1f, 0f);
+            nextFish.transform.position = new Vector3(0f, 9f, 0f);
+            BeginSurfaceLaunch(runController, motor);
+            yield return new WaitForSeconds(0.3f);
+            yield return new WaitForEndOfFrame();
+
+            Assert.That(cameraFollow.ShootoutTarget, Is.SameAs(firstFish.transform));
+            Assert.That(shootoutController.TryShootCollectible(firstFish), Is.True);
+            Assert.That(cameraFollow.ShootoutTarget, Is.SameAs(nextFish.transform));
+            yield return new WaitForSeconds(0.25f);
+            float endTime = Time.time + 0.5f;
+            while (Time.time < endTime)
+            {
+                yield return new WaitForEndOfFrame();
+                Assert.That(camera.WorldToViewportPoint(nextFish.transform.position).y,
+                    Is.EqualTo(0.5f).Within(0.005f),
+                    "Retargeting must settle on the moving fish without restarting its transition each frame.");
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator InitiallySubmergedFishAreAcquiredOnlyAfterTheyRiseAboveSurface()
         {
             JsonUtility.FromJsonOverwrite(

@@ -9,10 +9,13 @@ namespace Fishapocalypse.Fishing
     {
         [SerializeField] private string productId;
         [SerializeField] private Text label;
+        [SerializeField] private Text priceLabel;
+        [SerializeField] private Text statusLabel;
         [SerializeField] private Button purchaseButton;
 
         private FishingEconomyController economy;
-        private FishingEconomyProduct product;
+        private FishingEconomyProduct anchorProduct;
+        private FishingEconomyProduct purchaseProduct;
         private Action<FishingPurchaseResult> purchaseCompleted;
 
         public string ProductId => productId;
@@ -27,12 +30,14 @@ namespace Fishapocalypse.Fishing
             FishingEconomyProduct configuredProduct,
             Action<FishingPurchaseResult> resultHandler)
         {
-            if (configuredProduct == null || !string.Equals(
+            bool validAnchor = configuredProduct != null &&
+                (configuredProduct.Kind == FishingProductKind.WeaponUnlock || configuredProduct.Tier == 0);
+            if (!validAnchor || !string.Equals(
                 productId, configuredProduct.ProductId, StringComparison.Ordinal)) return false;
 
             if (purchaseButton != null) purchaseButton.onClick.RemoveListener(OnPurchaseClicked);
             economy = economyController;
-            product = configuredProduct;
+            anchorProduct = configuredProduct;
             purchaseCompleted = resultHandler;
             if (purchaseButton != null) purchaseButton.onClick.AddListener(OnPurchaseClicked);
             Refresh();
@@ -41,43 +46,113 @@ namespace Fishapocalypse.Fishing
 
         public void Refresh()
         {
-            if (economy == null || product == null || label == null || purchaseButton == null) return;
+            if (economy == null || anchorProduct == null || label == null || purchaseButton == null) return;
 
-            bool owned = economy.IsProductOwned(product);
-            bool prerequisiteOwned = economy.HasPrerequisite(product);
-            bool affordable = economy.CanAfford(product.Price);
-            string price = product.Price == 0 ? "DEFAULT" : FishingCurrencyFormatter.Format(product.Price);
-
-            if (owned)
-            {
-                label.text = $"{product.DisplayName}     OWNED";
-                label.color = new Color(0.45f, 1f, 0.65f);
-                purchaseButton.interactable = false;
-            }
-            else if (!prerequisiteOwned)
-            {
-                label.text = $"{product.DisplayName}     {price}     LOCKED";
-                label.color = new Color(0.65f, 0.68f, 0.75f);
-                purchaseButton.interactable = false;
-            }
-            else if (!affordable)
-            {
-                label.text = $"{product.DisplayName}     {price}     UNAFFORDABLE";
-                label.color = new Color(1f, 0.55f, 0.5f);
-                purchaseButton.interactable = false;
-            }
+            if (anchorProduct.Kind == FishingProductKind.WeaponUnlock)
+                RefreshUnlockCard();
             else
+                RefreshUpgradeCard();
+        }
+
+        private void RefreshUnlockCard()
+        {
+            purchaseProduct = anchorProduct;
+            bool owned = economy.IsProductOwned(anchorProduct);
+            bool prerequisiteOwned = economy.HasPrerequisite(anchorProduct);
+            bool affordable = economy.CanAfford(anchorProduct.Price);
+            string price = anchorProduct.Price == 0 ? "FREE" : FishingCurrencyFormatter.Format(anchorProduct.Price);
+            string prerequisiteText = "PREVIOUS UNLOCK REQUIRED";
+            if (economy.Catalog.TryGetProduct(
+                anchorProduct.PrerequisiteProductId, out FishingEconomyProduct prerequisite))
+                prerequisiteText = "UNLOCK " + prerequisite.DisplayName.ToUpperInvariant() + " FIRST";
+
+            purchaseButton.interactable = !owned && prerequisiteOwned && affordable;
+            if (priceLabel != null && statusLabel != null)
             {
-                label.text = $"{product.DisplayName}     {price}";
+                label.text = anchorProduct.DisplayName;
                 label.color = Color.white;
-                purchaseButton.interactable = true;
+                priceLabel.text = price;
+                priceLabel.color = new Color(0.45f, 0.91f, 0.77f);
+                statusLabel.text = owned ? "OWNED" : !prerequisiteOwned ? prerequisiteText
+                    : !affordable ? "NOT ENOUGH FISH BUCKS" : "UNLOCK";
+                statusLabel.color = owned ? new Color(0.45f, 1f, 0.65f)
+                    : !prerequisiteOwned ? new Color(0.65f, 0.72f, 0.8f)
+                    : !affordable ? new Color(1f, 0.65f, 0.55f) : new Color(0.4f, 1f, 0.9f);
+                return;
             }
+
+            string state = owned ? "OWNED" : !prerequisiteOwned ? "LOCKED"
+                : !affordable ? "UNAFFORDABLE" : "UNLOCK";
+            label.text = $"{anchorProduct.DisplayName}     {price}     {state}";
+            label.color = purchaseButton.interactable ? Color.white : new Color(0.65f, 0.68f, 0.75f);
+        }
+
+        private void RefreshUpgradeCard()
+        {
+            int currentTier = economy.GetOwnedTier(anchorProduct.Kind);
+            if (currentTier < 0 || !economy.Catalog.TryGetTierProduct(
+                anchorProduct.Kind, currentTier, out FishingEconomyProduct currentProduct))
+            {
+                purchaseProduct = null;
+                purchaseButton.interactable = false;
+                label.text = anchorProduct.DisplayName;
+                if (priceLabel != null) priceLabel.text = "UNAVAILABLE";
+                if (statusLabel != null) statusLabel.text = "CATALOG TIER MISSING";
+                return;
+            }
+
+            bool hasNextTier = economy.Catalog.TryGetTierProduct(
+                anchorProduct.Kind, currentTier + 1, out FishingEconomyProduct nextProduct);
+            purchaseProduct = hasNextTier ? nextProduct : null;
+            label.text = currentProduct.DisplayName;
+
+            if (!hasNextTier)
+            {
+                purchaseButton.interactable = false;
+                label.color = new Color(0.45f, 1f, 0.65f);
+                if (priceLabel != null && statusLabel != null)
+                {
+                    priceLabel.text = $"TIER {currentTier}   MAXED";
+                    priceLabel.color = new Color(0.45f, 1f, 0.65f);
+                    statusLabel.text = "ALL UPGRADES OWNED";
+                    statusLabel.color = new Color(0.45f, 1f, 0.65f);
+                }
+                else
+                {
+                    label.text += "     MAXED";
+                }
+                return;
+            }
+
+            bool prerequisiteOwned = economy.HasPrerequisite(nextProduct);
+            bool affordable = economy.CanAfford(nextProduct.Price);
+            string price = nextProduct.Price == 0 ? "FREE" : FishingCurrencyFormatter.Format(nextProduct.Price);
+            purchaseButton.interactable = prerequisiteOwned && affordable;
+            label.color = Color.white;
+
+            if (priceLabel != null && statusLabel != null)
+            {
+                priceLabel.text = $"TIER {currentTier} TO {nextProduct.Tier}   {price}";
+                priceLabel.color = new Color(0.45f, 0.91f, 0.77f);
+                statusLabel.text = !prerequisiteOwned ? "PREVIOUS UPGRADE REQUIRED"
+                    : !affordable ? "NOT ENOUGH FISH BUCKS" : "UPGRADE";
+                statusLabel.color = !prerequisiteOwned ? new Color(0.65f, 0.72f, 0.8f)
+                    : !affordable ? new Color(1f, 0.65f, 0.55f) : new Color(0.4f, 1f, 0.9f);
+                return;
+            }
+
+            string state = !prerequisiteOwned ? "LOCKED" : !affordable ? "UNAFFORDABLE" : "UPGRADE";
+            label.text += $"     TIER {currentTier} TO {nextProduct.Tier}     {price}     {state}";
+            label.color = purchaseButton.interactable ? Color.white : new Color(0.65f, 0.68f, 0.75f);
         }
 
         private void OnPurchaseClicked()
         {
-            if (economy == null || product == null) return;
-            purchaseCompleted?.Invoke(economy.TryPurchase(product.ProductId));
+            if (economy == null || purchaseProduct == null) return;
+            string targetProductId = purchaseProduct.ProductId;
+            FishingPurchaseResult result = economy.TryPurchase(targetProductId);
+            purchaseCompleted?.Invoke(result);
+            Refresh();
         }
     }
 }

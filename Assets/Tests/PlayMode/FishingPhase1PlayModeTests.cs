@@ -40,7 +40,7 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(controller.Config.MaxLineDepth, Is.EqualTo(300f));
             Assert.That(controller.Config.LineSpeed, Is.EqualTo(1.5f));
             Assert.That(controller.Config.HorizontalSpeed, Is.EqualTo(6f));
-            Assert.That(controller.Config.HookCapacity, Is.EqualTo(10));
+            Assert.That(controller.Config.HookCapacity, Is.EqualTo(30));
             Assert.That(motor.Body.bodyType, Is.EqualTo(RigidbodyType2D.Kinematic));
             Assert.That(motor.Body.gravityScale, Is.Zero);
             Assert.That(motor.Body.linearVelocity, Is.EqualTo(Vector2.zero));

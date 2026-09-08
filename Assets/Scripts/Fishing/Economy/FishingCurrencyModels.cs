@@ -34,7 +34,14 @@ namespace Fishapocalypse.Fishing
         HookCapacity,
         PistolDamage,
         PistolReloadTime,
-        WeaponUnlock
+        WeaponUnlock,
+        ShotgunDamage,
+        ShotgunSpread,
+        ShotgunCapacity,
+        ShotgunReloadTime,
+        LaserDamage,
+        LaserRadius,
+        LaserFireInterval
     }
 
     public sealed class FishingCurrencyTransaction

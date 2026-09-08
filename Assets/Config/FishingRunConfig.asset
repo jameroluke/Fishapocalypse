@@ -15,12 +15,13 @@ MonoBehaviour:
   maxLineDepth: 300
   lineSpeed: 3
   reelSpeedMultiplier: 10
+  reelCenterDuration: 0.35
   horizontalSpeed: 6
   horizontalLimit: 7.2
   maxLineWeight: 50
   baseLaunchVelocity: {x: 0, y: 35}
   launchHorizontalSpread: 2.5
-  airborneGravityScale: 0.75
+  airborneGravityScale: 0.45
   launchAngularSpeed: 90
   minimumAirborneApexHeight: 20
   hookCapacity: 30
