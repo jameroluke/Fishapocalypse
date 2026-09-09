@@ -730,8 +730,9 @@ namespace Fishapocalypse.Fishing
             canvas.sortingOrder = 50;
             CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.referenceResolution = new Vector2(720f, 1280f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0f;
             shootoutHud = canvasObject.GetComponent<CanvasGroup>();
 
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

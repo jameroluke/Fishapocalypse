@@ -12,6 +12,11 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private Transform catchAnchor;
         [SerializeField] private FishingEconomyController economyController;
 
+        [Header("Portrait Framing")]
+        [SerializeField] private Camera worldCamera;
+        [Tooltip("World-space margin kept between the playable horizontal boundary and each camera edge.")]
+        [SerializeField, Min(0f)] private float horizontalViewportPadding = 0.5f;
+
         private bool isPrepared;
         private float surfaceY;
         private int nextSourceOrdinal;
@@ -19,6 +24,8 @@ namespace Fishapocalypse.Fishing
         private FishingRunLedger runLedger;
         private FishingRunSummary finalizedSummary;
         private FishingRuntimeStats runtimeStats;
+        private float currentHorizontalLimit;
+        private float lastCameraAspect = -1f;
         private readonly List<FishingCollectible> caughtItems = new List<FishingCollectible>();
 
         public event Action<FishingPhase> PhaseChanged;
@@ -32,6 +39,9 @@ namespace Fishapocalypse.Fishing
 
         public FishingRunConfig Config => config;
         public FishingEconomyController EconomyController => economyController;
+        public float CurrentHorizontalLimit => currentHorizontalLimit > 0f
+            ? currentHorizontalLimit
+            : config != null ? config.HorizontalLimit : 0.5f;
         public FishingPhase Phase { get; private set; } = FishingPhase.PreDive;
         public int CatchCount { get; private set; }
         public int SoftHazardCount { get; private set; }
@@ -90,9 +100,13 @@ namespace Fishapocalypse.Fishing
         }
 
 
-        private void Start()
+private void Start()
         {
-            if (isPrepared) return;
+            if (isPrepared)
+            {
+                RefreshHorizontalLimitForViewport(true);
+                return;
+            }
 
             if (!HasDependencies())
             {
@@ -102,10 +116,13 @@ namespace Fishapocalypse.Fishing
             }
 
             PrepareRun();
+            RefreshHorizontalLimitForViewport(true);
         }
 
-        private void Update()
+private void Update()
         {
+            RefreshHorizontalLimitForViewport();
+
             if (Phase == FishingPhase.Descending)
             {
                 if (CurrentDepth < EffectiveMaxLineDepth) return;
@@ -161,7 +178,7 @@ namespace Fishapocalypse.Fishing
             CaptureRuntimeStats();
             runLedger = new FishingRunLedger(Guid.NewGuid().ToString("N"));
             Phase = FishingPhase.PreDive;
-            hookMotor.SetHorizontalLimit(config.HorizontalLimit);
+            RefreshHorizontalLimitForViewport(true);
             hookMotor.HoldAtSurface(surfaceAnchor.position);
             isPrepared = true;
             CatchChanged?.Invoke();
@@ -317,6 +334,42 @@ namespace Fishapocalypse.Fishing
             PhaseChanged?.Invoke(Phase);
             ReelRequested?.Invoke(reason);
             return true;
+        }
+
+private void RefreshHorizontalLimitForViewport(bool force = false)
+        {
+            if (!HasDependencies())
+            {
+                return;
+            }
+
+            float cameraAspect = worldCamera != null ? worldCamera.aspect : -1f;
+            if (!force && Mathf.Approximately(lastCameraAspect, cameraAspect))
+            {
+                return;
+            }
+
+            currentHorizontalLimit = ResolveHorizontalLimit();
+            hookMotor.SetHorizontalLimit(currentHorizontalLimit);
+            lastCameraAspect = cameraAspect;
+        }
+
+        private float ResolveHorizontalLimit()
+        {
+            float configuredLimit = config.HorizontalLimit;
+            if (worldCamera == null || !worldCamera.orthographic)
+            {
+                return configuredLimit;
+            }
+
+            float cameraDistance = Mathf.Abs(hookMotor.transform.position.z - worldCamera.transform.position.z);
+            float leftEdge = worldCamera.ViewportToWorldPoint(
+                new Vector3(0f, 0.5f, cameraDistance)).x;
+            float rightEdge = worldCamera.ViewportToWorldPoint(
+                new Vector3(1f, 0.5f, cameraDistance)).x;
+            float viewportHalfWidth = Mathf.Abs(rightEdge - leftEdge) * 0.5f;
+            float visibleLimit = Mathf.Max(0.5f, viewportHalfWidth - horizontalViewportPadding);
+            return Mathf.Min(configuredLimit, visibleLimit);
         }
 
         private bool HasDependencies()

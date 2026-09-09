@@ -10,7 +10,7 @@ namespace Fishapocalypse.Fishing.Editor
 {
     public static class FishingHarborShopUiAuthoring
     {
-        [MenuItem("Fishapocalypse/Author Harbor Shop UI")]
+[MenuItem("Fishapocalypse/Author Harbor Shop UI")]
         public static void ApplyToOpenScene()
         {
             if (Application.isPlaying) throw new InvalidOperationException("Author Harbor Shop outside Play Mode.");
@@ -18,6 +18,16 @@ namespace Fishapocalypse.Fishing.Editor
             FishingEconomyController economy = UnityEngine.Object.FindFirstObjectByType<FishingEconomyController>();
             if (hud == null || economy == null || economy.Catalog == null)
                 throw new InvalidOperationException("Open the fishing GameScene first.");
+
+            CanvasScaler canvasScaler = hud.GetComponent<CanvasScaler>();
+            if (canvasScaler != null)
+            {
+                canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                canvasScaler.referenceResolution = new Vector2(720f, 1280f);
+                canvasScaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                canvasScaler.matchWidthOrHeight = 0f;
+            }
+
             SerializedObject serialized = new SerializedObject(hud);
             GameObject panelObject = (GameObject)serialized.FindProperty("shopPanel").objectReferenceValue;
             RectTransform panel = (RectTransform)panelObject.transform;
@@ -26,47 +36,51 @@ namespace Fishapocalypse.Fishing.Editor
             Text status = (Text)serialized.FindProperty("shopStatusLabel").objectReferenceValue;
             Button close = (Button)serialized.FindProperty("closeShopButton").objectReferenceValue;
             FishingShopProductRow[] cards = ReconcileCategoryCards(content, economy.Catalog);
-            Text title = panel.GetComponentsInChildren<Text>(true).First(item => item.transform.parent == panel && item != wallet && item != status);
+            Text title = panel.GetComponentsInChildren<Text>(true)
+                .First(item => item.transform.parent == panel && item != wallet && item != status);
+
             panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = Vector2.zero;
-            panel.sizeDelta = new Vector2(940f, 640f);
+            panel.sizeDelta = new Vector2(680f, 1120f);
             panel.GetComponent<Image>().color = new Color(0.025f, 0.065f, 0.10f, 1f);
-            Place(title.rectTransform, 28f, 22f, 440f, 40f);
-            Style(title, "HARBOR SHOP", 28, Color.white);
-            Place(wallet.rectTransform, 550f, 25f, 360f, 34f);
-            Style(wallet, wallet.text, 21, new Color(0.45f, 0.91f, 0.77f));
+            Place(title.rectTransform, 24f, 22f, 304f, 40f);
+            Style(title, "HARBOR SHOP", 30, Color.white);
+            Place(wallet.rectTransform, 344f, 24f, 312f, 36f);
+            Style(wallet, wallet.text, 23, new Color(0.45f, 0.91f, 0.77f));
             wallet.alignment = TextAnchor.MiddleRight;
-            Place(status.rectTransform, 28f, 582f, 698f, 38f);
-            Style(status, string.Empty, 16, new Color(0.72f, 0.8f, 0.86f));
-            Place((RectTransform)close.transform, 754f, 583f, 158f, 36f);
+            Place(status.rectTransform, 24f, 1062f, 460f, 38f);
+            Style(status, string.Empty, 18, new Color(0.72f, 0.8f, 0.86f));
+            Place((RectTransform)close.transform, 508f, 1063f, 148f, 38f);
             StyleButton(close);
             Text closeLabel = close.GetComponentInChildren<Text>(true);
             Stretch(closeLabel.rectTransform, 0f, 0f, 0f, 0f);
-            Style(closeLabel, "Close", 18, Color.white);
+            Style(closeLabel, "Close", 20, Color.white);
             closeLabel.alignment = TextAnchor.MiddleCenter;
 
             RectTransform tabStrip = Child(panel, "Weapon Tabs");
-            Place(tabStrip, 28f, 82f, 884f, 48f);
+            Place(tabStrip, 24f, 82f, 632f, 52f);
             FishingHarborShopTabs tabs = GetOrAdd<FishingHarborShopTabs>(panelObject);
             string[] ids = { "hook", "pistol", "shotgun", "laser" };
             for (int i = 0; i < ids.Length; i++)
             {
                 RectTransform tab = Child(tabStrip, ids[i] + " Tab");
-                Place(tab, i * 224f, 0f, 212f, 48f);
+                Place(tab, i * 160f, 0f, 152f, 52f);
                 Button button = GetOrAdd<Button>(tab.gameObject);
                 StyleButton(button);
                 Text label = GetOrAdd<Text>(Child(tab, "Label").gameObject);
                 Stretch(label.rectTransform, 0f, 0f, 0f, 0f);
-                Style(label, char.ToUpperInvariant(ids[i][0]) + ids[i].Substring(1), 21, Color.white);
+                Style(label, char.ToUpperInvariant(ids[i][0]) + ids[i].Substring(1), 20, Color.white);
                 label.alignment = TextAnchor.MiddleCenter;
                 Set(tabs, ids[i] + "Tab", button);
             }
+
             Text description = GetOrAdd<Text>(Child(panel, "Category Description").gameObject);
-            Place(description.rectTransform, 28f, 142f, 884f, 32f);
-            Style(description, "Upgrade your line depth and hook capacity.", 18, new Color(0.66f, 0.79f, 0.86f));
+            Place(description.rectTransform, 24f, 146f, 632f, 34f);
+            Style(description, "Upgrade your line depth and hook capacity.", 20,
+                new Color(0.66f, 0.79f, 0.86f));
 
             RectTransform viewport = (RectTransform)content.parent;
-            Stretch(viewport, 24f, 184f, 40f, 66f);
+            Stretch(viewport, 20f, 190f, 36f, 68f);
             Mask mask = viewport.GetComponent<Mask>();
             if (mask != null) Undo.DestroyObjectImmediate(mask);
             GetOrAdd<RectMask2D>(viewport.gameObject);
@@ -82,8 +96,8 @@ namespace Fishapocalypse.Fishing.Editor
                 if (!(oldLayout is GridLayoutGroup)) Undo.DestroyObjectImmediate(oldLayout);
             GridLayoutGroup grid = GetOrAdd<GridLayoutGroup>(content.gameObject);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 3;
-            grid.cellSize = new Vector2(278f, 138f);
+            grid.constraintCount = 2;
+            grid.cellSize = new Vector2(296f, 154f);
             grid.spacing = new Vector2(12f, 12f);
             grid.padding = new RectOffset(8, 8, 8, 8);
             grid.childAlignment = TextAnchor.UpperLeft;
@@ -99,7 +113,7 @@ namespace Fishapocalypse.Fishing.Editor
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             RectTransform track = Child(panel, "Shop Scrollbar");
-            Stretch(track, 908f, 184f, 24f, 66f);
+            Stretch(track, 656f, 190f, 4f, 68f);
             GetOrAdd<Image>(track.gameObject).color = new Color(0.08f, 0.15f, 0.19f);
             RectTransform handle = Child(track, "Handle");
             Stretch(handle, 0f, 0f, 0f, 0f);
@@ -120,27 +134,28 @@ namespace Fishapocalypse.Fishing.Editor
                 StyleButton(purchase);
                 LayoutElement element = row.GetComponent<LayoutElement>();
                 if (element != null) Undo.DestroyObjectImmediate(element);
-                Place(label.rectTransform, 16f, 12f, 246f, 48f);
+                Place(label.rectTransform, 16f, 12f, 264f, 52f);
                 string displayName = economy.Catalog.TryGetProduct(row.ProductId, out FishingEconomyProduct product)
                     ? product.DisplayName : row.ProductId;
-                Style(label, displayName, 20, Color.white);
+                Style(label, displayName, 22, Color.white);
                 label.fontStyle = FontStyle.Bold;
                 Text price = GetOrAdd<Text>(Child(row.transform, "Price").gameObject);
-                Place(price.rectTransform, 16f, 64f, 246f, 30f);
-                Style(price, string.Empty, 22, new Color(0.45f, 0.91f, 0.77f));
+                Place(price.rectTransform, 16f, 70f, 264f, 32f);
+                Style(price, string.Empty, 24, new Color(0.45f, 0.91f, 0.77f));
                 Text availability = GetOrAdd<Text>(Child(row.transform, "Status").gameObject);
-                Place(availability.rectTransform, 16f, 104f, 246f, 22f);
-                Style(availability, string.Empty, 14, new Color(0.72f, 0.8f, 0.86f));
+                Place(availability.rectTransform, 16f, 116f, 264f, 24f);
+                Style(availability, string.Empty, 16, new Color(0.72f, 0.8f, 0.86f));
                 Set(row, "priceLabel", price);
                 Set(row, "statusLabel", availability);
             }
+
             Set(tabs, "economyController", economy);
             Set(tabs, "shopContent", content);
             Set(tabs, "scrollRect", scroll);
             Set(tabs, "descriptionLabel", description);
             EditorSceneManager.MarkSceneDirty(panelObject.scene);
             EditorSceneManager.SaveScene(panelObject.scene);
-            Debug.Log($"Harbor Shop authored with four tabs and {cards.Length} progressive category cards.");
+            Debug.Log($"Portrait Harbor Shop authored with four tabs and {cards.Length} progressive category cards.");
         }
 
         private static FishingShopProductRow[] ReconcileCategoryCards(

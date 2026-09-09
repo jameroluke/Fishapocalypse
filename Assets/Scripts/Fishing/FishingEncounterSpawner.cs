@@ -450,7 +450,7 @@ namespace Fishapocalypse.Fishing
                 return;
             }
 
-            float horizontalRange = Mathf.Max(0f, runController.Config.HorizontalLimit - horizontalPadding);
+            float horizontalRange = Mathf.Max(0f, runController.CurrentHorizontalLimit - horizontalPadding);
             float x = NextFloat(-horizontalRange, horizontalRange);
             float rotationOffset = NextRotation(category);
             bool shouldMirror = category == EncounterCategory.Fish &&
@@ -761,7 +761,7 @@ namespace Fishapocalypse.Fishing
             {
                 horizontalPadding = Mathf.Min(
                     horizontalPadding,
-                    Mathf.Max(0f, runController.Config.HorizontalLimit - DepthEpsilon));
+                    Mathf.Max(0f, runController.CurrentHorizontalLimit - DepthEpsilon));
             }
         }
 

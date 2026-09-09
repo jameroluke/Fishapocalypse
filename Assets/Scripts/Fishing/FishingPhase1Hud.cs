@@ -216,7 +216,7 @@ namespace Fishapocalypse.Fishing
             RefreshShootoutHeight();
         }
 
-        private void RefreshCatchLabel()
+private void RefreshCatchLabel()
         {
             if (runController == null || runController.Config == null || catchLabel == null)
             {
@@ -225,11 +225,11 @@ namespace Fishapocalypse.Fishing
 
             catchLabel.text =
                 $"GRAPPLE CATCH  {runController.CatchCount}/{runController.EffectiveHookCapacity}     " +
-                $"HAZARDS  {runController.SoftHazardCount}     " +
+                $"HAZARDS  {runController.SoftHazardCount}\n" +
                 $"LOAD  {runController.TotalCaughtWeight:0.0}/{runController.Config.MaxLineWeight:0} kg";
         }
 
-        private void RefreshStaticLabels()
+private void RefreshStaticLabels()
         {
             if (runController == null || runController.Config == null || setupLabel == null)
             {
@@ -240,7 +240,7 @@ namespace Fishapocalypse.Fishing
             setupLabel.text =
                 $"MAX LINE  {runController.EffectiveMaxLineDepth:0} m     " +
                 $"LINE SPEED  {runConfig.LineSpeed:0.0} m/s     " +
-                $"REEL  {runConfig.ReelSpeedMultiplier:0.0}x     " +
+                $"REEL  {runConfig.ReelSpeedMultiplier:0.0}x\n" +
                 $"HORIZONTAL  {runConfig.HorizontalSpeed:0.0} m/s     " +
                 $"GRAPPLE CAPACITY  {runController.EffectiveHookCapacity}";
         }
