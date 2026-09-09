@@ -1,3 +1,4 @@
+using TMPro;
 using System;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,9 +9,9 @@ namespace Fishapocalypse.Fishing
     public sealed class FishingShopProductRow : MonoBehaviour
     {
         [SerializeField] private string productId;
-        [SerializeField] private Text label;
-        [SerializeField] private Text priceLabel;
-        [SerializeField] private Text statusLabel;
+        [SerializeField] private TextMeshProUGUI label;
+        [SerializeField] private TextMeshProUGUI priceLabel;
+        [SerializeField] private TextMeshProUGUI statusLabel;
         [SerializeField] private Button purchaseButton;
 
         private FishingEconomyController economy;

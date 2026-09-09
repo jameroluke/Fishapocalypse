@@ -2,6 +2,7 @@
     "name": "Fishapocalypse.Runtime",
     "rootNamespace": "Fishapocalypse",
     "references": [
+        "Unity.TextMeshPro",
         "Unity.InputSystem",
         "Unity.ugui"
     ],

@@ -1,3 +1,4 @@
+using TMPro;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,7 +14,7 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private Button pistolTab;
         [SerializeField] private Button shotgunTab;
         [SerializeField] private Button laserTab;
-        [SerializeField] private Text descriptionLabel;
+        [SerializeField] private TextMeshProUGUI descriptionLabel;
         [SerializeField] private Color selectedColor = new Color(0.08f, 0.72f, 0.65f);
         [SerializeField] private Color unselectedColor = new Color(0.08f, 0.23f, 0.32f);
 

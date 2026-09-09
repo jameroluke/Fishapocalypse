@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -49,7 +50,7 @@ namespace Fishapocalypse.Fishing
             bool unlocked = economyController == null ? id == "pistol" : economyController.IsWeaponUnlocked(id);
             bool equipped = shootoutController != null && shootoutController.EquippedWeaponId == id;
             button.interactable = unlocked && !equipped;
-            Text label = button.GetComponentInChildren<Text>();
+            TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>();
             if (label != null) label.text = title + (equipped ? "  EQUIPPED" : unlocked ? "" : "  LOCKED");
         }
 

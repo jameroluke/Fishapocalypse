@@ -1,3 +1,4 @@
+using TMPro;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -17,8 +18,8 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private InputActionAsset inputActions;
         [SerializeField] private RectTransform crosshair;
         [SerializeField] private CanvasGroup shootoutHud;
-        [SerializeField] private Text ammunitionLabel;
-        [SerializeField] private Text reloadLabel;
+        [SerializeField] private TextMeshProUGUI ammunitionLabel;
+        [SerializeField] private TextMeshProUGUI reloadLabel;
 
         [Header("Pistol")]
         [SerializeField, Min(1)] private int magazineCapacity = 7;
@@ -735,17 +736,17 @@ namespace Fishapocalypse.Fishing
             scaler.matchWidthOrHeight = 0f;
             shootoutHud = canvasObject.GetComponent<CanvasGroup>();
 
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            Text crosshairText = CreateText("Crosshair", canvas.transform, font, "+", 26,
-                TextAnchor.MiddleCenter, new Vector2(32f, 32f));
+            TMP_FontAsset font = TMP_Settings.defaultFontAsset;
+            TextMeshProUGUI crosshairText = CreateText("Crosshair", canvas.transform, font, "+", 26,
+                TextAlignmentOptions.Center, new Vector2(32f, 32f));
             crosshair = crosshairText.rectTransform;
             crosshairText.raycastTarget = false;
 
             ammunitionLabel = CreateText("Ammunition", canvas.transform, font, "7 / 7", 22,
-                TextAnchor.MiddleRight, new Vector2(160f, 36f));
+                TextAlignmentOptions.Right, new Vector2(160f, 36f));
             PositionBottomRight(ammunitionLabel.rectTransform, new Vector2(-30f, 30f));
             reloadLabel = CreateText("Reload", canvas.transform, font, string.Empty, 18,
-                TextAnchor.MiddleRight, new Vector2(160f, 30f));
+                TextAlignmentOptions.Right, new Vector2(160f, 30f));
             PositionBottomRight(reloadLabel.rectTransform, new Vector2(-30f, 66f));
             SetHudVisible(false);
         }
@@ -758,17 +759,20 @@ namespace Fishapocalypse.Fishing
             rect.anchoredPosition = position;
         }
 
-        private static Text CreateText(string name, Transform parent, Font font, string value,
-            int size, TextAnchor alignment, Vector2 dimensions)
+        private static TextMeshProUGUI CreateText(string name, Transform parent, TMP_FontAsset font, string value,
+            int size, TextAlignmentOptions alignment, Vector2 dimensions)
         {
-            GameObject textObject = new GameObject(name, typeof(RectTransform), typeof(Text));
+            GameObject textObject = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             textObject.transform.SetParent(parent, false);
-            Text text = textObject.GetComponent<Text>();
+            TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
             text.font = font;
             text.text = value;
             text.fontSize = size;
             text.alignment = alignment;
             text.color = Color.white;
+            text.enableAutoSizing = false;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.overflowMode = TextOverflowModes.Truncate;
             text.rectTransform.sizeDelta = dimensions;
             return text;
         }

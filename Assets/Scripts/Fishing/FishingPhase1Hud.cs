@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,15 +9,15 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private FishingRunController runController;
         [SerializeField] private Button castButton;
         [SerializeField] private CanvasGroup castPrompt;
-        [SerializeField] private Text statusLabel;
-        [SerializeField] private Text depthLabel;
-        [SerializeField] private Text setupLabel;
-        [SerializeField] private Text catchLabel;
+        [SerializeField] private TextMeshProUGUI statusLabel;
+        [SerializeField] private TextMeshProUGUI depthLabel;
+        [SerializeField] private TextMeshProUGUI setupLabel;
+        [SerializeField] private TextMeshProUGUI catchLabel;
         [SerializeField] private CanvasGroup steeringHint;
         [SerializeField] private CanvasGroup preDiveBanner;
         [SerializeField] private FishingAirborneShootoutController shootoutController;
         [SerializeField] private CanvasGroup shootoutHeightPanel;
-        [SerializeField] private Text shootoutHeightLabel;
+        [SerializeField] private TextMeshProUGUI shootoutHeightLabel;
 
         private void Awake()
         {
@@ -76,14 +77,14 @@ namespace Fishapocalypse.Fishing
             FishingRunController controller,
             Button button,
             CanvasGroup prompt,
-            Text status,
-            Text depth,
-            Text setup,
-            Text catches = null,
+            TextMeshProUGUI status,
+            TextMeshProUGUI depth,
+            TextMeshProUGUI setup,
+            TextMeshProUGUI catches = null,
             CanvasGroup controlsHint = null,
             CanvasGroup introBanner = null,
             FishingAirborneShootoutController shootout = null,
-            Text shootoutHeight = null,
+            TextMeshProUGUI shootoutHeight = null,
             CanvasGroup heightPanel = null)
         {
             if (runController != null)

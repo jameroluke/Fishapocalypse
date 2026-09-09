@@ -3,6 +3,7 @@
     "rootNamespace": "Fishapocalypse.Tests.PlayMode",
     "references": [
         "Fishapocalypse.Runtime",
+        "Unity.TextMeshPro",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

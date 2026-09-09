@@ -1,4 +1,6 @@
+using TMPro;
 using System.Collections;
+using System.Reflection;
 using Fishapocalypse.Fishing;
 using NUnit.Framework;
 using UnityEngine;
@@ -9,6 +11,56 @@ namespace Fishapocalypse.Tests.PlayMode
 {
     public sealed class FishingEncounterSpawnerScenePlayModeTests
     {
+        [UnityTest]
+        public IEnumerator GameSceneUsesAssignedTmpLabelsAndPhoneSizedHeader()
+        {
+            AsyncOperation load = SceneManager.LoadSceneAsync("GameScene", LoadSceneMode.Single);
+            while (!load.isDone) yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            int labelCount = 0;
+            int bindingCount = 0;
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                Assert.That(root.GetComponentsInChildren<UnityEngine.UI.Text>(true), Is.Empty,
+                    $"Legacy UI text remains below {root.name}.");
+                foreach (TextMeshProUGUI label in root.GetComponentsInChildren<TextMeshProUGUI>(true))
+                {
+                    labelCount++;
+                    Assert.That(label.font, Is.Not.Null, $"Missing TMP font on {label.name}.");
+                }
+
+                foreach (MonoBehaviour component in root.GetComponentsInChildren<MonoBehaviour>(true))
+                {
+                    if (component == null || component.GetType().Assembly != typeof(FishingPhase1Hud).Assembly)
+                        continue;
+                    foreach (FieldInfo field in component.GetType().GetFields(
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                    {
+                        if (!typeof(TextMeshProUGUI).IsAssignableFrom(field.FieldType) ||
+                            (!field.IsPublic && !field.IsDefined(typeof(SerializeField), true)))
+                            continue;
+                        bindingCount++;
+                        var label = field.GetValue(component) as TextMeshProUGUI;
+                        Assert.That(label != null, Is.True,
+                            $"Missing TMP binding: {component.name}/{component.GetType().Name}.{field.Name}.");
+                    }
+                }
+            }
+            Assert.That(labelCount, Is.GreaterThan(0));
+            Assert.That(bindingCount, Is.GreaterThan(0));
+
+            FishingPhase1Hud hud = Object.FindFirstObjectByType<FishingPhase1Hud>();
+            Assert.That(hud, Is.Not.Null);
+            Transform top = hud.transform.Find("Safe Area/Top Bar");
+            Assert.That(top, Is.Not.Null);
+            Assert.That(((RectTransform)top).rect.height, Is.GreaterThanOrEqualTo(224f));
+            Transform shop = top.Find("Open Harbor Shop");
+            Assert.That(shop, Is.Not.Null);
+            Assert.That(((RectTransform)shop).rect.height, Is.GreaterThanOrEqualTo(88f));
+        }
+
         [UnityTest]
         public IEnumerator GameSceneUsesThreeProngGrappleVisual()
         {
@@ -85,7 +137,10 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(hud, Is.Not.Null);
             Assert.That(hud.GetComponent<Canvas>(), Is.Not.Null);
 
-            Transform panel = hud.transform.Find("Shootout Height Panel");
+            Transform safeArea = hud.transform.Find("Safe Area");
+            Assert.That(safeArea, Is.Not.Null);
+            Assert.That(safeArea.GetComponent<FishingSafeArea>(), Is.Not.Null);
+            Transform panel = safeArea.Find("Shootout Height Panel");
             Assert.That(panel, Is.Not.Null);
             Assert.That(panel.GetComponent<UnityEngine.UI.Image>(), Is.Not.Null);
             Assert.That(panel.GetComponent<CanvasGroup>().alpha, Is.Zero);
@@ -94,8 +149,8 @@ namespace Fishapocalypse.Tests.PlayMode
             Transform value = panel.Find("Height Value");
             Assert.That(caption, Is.Not.Null);
             Assert.That(value, Is.Not.Null);
-            Assert.That(caption.GetComponent<UnityEngine.UI.Text>().text, Is.EqualTo("TARGET ALTITUDE"));
-            Assert.That(value.GetComponent<UnityEngine.UI.Text>().text, Is.EqualTo("HEIGHT -- m"));
+            Assert.That(caption.GetComponent<TextMeshProUGUI>().text, Is.EqualTo("TARGET ALTITUDE"));
+            Assert.That(value.GetComponent<TextMeshProUGUI>().text, Is.EqualTo("HEIGHT -- m"));
         }
     }
 }

@@ -1,3 +1,4 @@
+using TMPro;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -16,18 +17,18 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private Camera worldCamera;
 
         [Header("In-Run")]
-        [SerializeField] private Text runBalanceLabel;
+        [SerializeField] private TextMeshProUGUI runBalanceLabel;
         [SerializeField] private CanvasGroup transactionFeedback;
-        [SerializeField] private Text transactionFeedbackLabel;
+        [SerializeField] private TextMeshProUGUI transactionFeedbackLabel;
 
         [Header("Results")]
         [SerializeField] private GameObject resultsPanel;
-        [SerializeField] private Text rewardsLabel;
-        [SerializeField] private Text penaltiesLabel;
-        [SerializeField] private Text finalBalanceLabel;
-        [SerializeField] private Text multiplierLabel;
-        [SerializeField] private Text settledPayoutLabel;
-        [SerializeField] private Text resultsStatusLabel;
+        [SerializeField] private TextMeshProUGUI rewardsLabel;
+        [SerializeField] private TextMeshProUGUI penaltiesLabel;
+        [SerializeField] private TextMeshProUGUI finalBalanceLabel;
+        [SerializeField] private TextMeshProUGUI multiplierLabel;
+        [SerializeField] private TextMeshProUGUI settledPayoutLabel;
+        [SerializeField] private TextMeshProUGUI resultsStatusLabel;
         [SerializeField] private Button settleButton;
         [SerializeField] private Button nextRunButton;
         [SerializeField] private Button openShopButton;
@@ -36,8 +37,8 @@ namespace Fishapocalypse.Fishing
 
         [Header("Harbor Shop")]
         [SerializeField] private GameObject shopPanel;
-        [SerializeField] private Text walletBalanceLabel;
-        [SerializeField] private Text shopStatusLabel;
+        [SerializeField] private TextMeshProUGUI walletBalanceLabel;
+        [SerializeField] private TextMeshProUGUI shopStatusLabel;
         [SerializeField] private RectTransform shopContent;
         [SerializeField] private Button closeShopButton;
 

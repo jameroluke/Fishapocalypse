@@ -1,8 +1,8 @@
+using TMPro;
 using System.Collections;
 using Fishapocalypse.Fishing;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.TestTools;
 
 namespace Fishapocalypse.Tests.PlayMode
@@ -204,8 +204,8 @@ namespace Fishapocalypse.Tests.PlayMode
             FishingAirborneShootoutController shootoutController =
                 testRoot.AddComponent<FishingAirborneShootoutController>();
             shootoutController.Configure(runController, follow: cameraFollow);
-            Text heightLabel = new GameObject("Shootout Height Label", typeof(RectTransform), typeof(Text))
-                .GetComponent<Text>();
+            TextMeshProUGUI heightLabel = new GameObject("Shootout Height Label", typeof(RectTransform), typeof(TextMeshProUGUI))
+                .GetComponent<TextMeshProUGUI>();
             heightLabel.transform.SetParent(testRoot.transform);
             FishingPhase1Hud phaseHud = new GameObject("Shared Fishing HUD")
                 .AddComponent<FishingPhase1Hud>();

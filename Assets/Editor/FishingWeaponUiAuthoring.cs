@@ -1,3 +1,4 @@
+using TMPro;
 using System;
 using System.Linq;
 using UnityEditor;
@@ -30,15 +31,16 @@ namespace Fishapocalypse.Fishing.Editor
                 scaler.matchWidthOrHeight = 0f;
             }
 
-            Transform existing = canvas.transform.Find("Weapon Selection");
+            Transform uiRoot = canvas.transform.Find("Safe Area") ?? canvas.transform;
+            Transform existing = uiRoot.Find("Weapon Selection");
             if (existing == null)
             {
-                RectTransform panel = Rect("Weapon Selection", canvas.transform, new Vector2(690f, 120f));
+                RectTransform panel = Rect("Weapon Selection", uiRoot, new Vector2(690f, 120f));
                 panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0f);
                 panel.anchoredPosition = new Vector2(0f, 250f);
                 CanvasGroup group = panel.gameObject.AddComponent<CanvasGroup>();
                 FishingWeaponHud hud = panel.gameObject.AddComponent<FishingWeaponHud>();
-                Text hint = Label("Hint", panel, "CHOOSE YOUR GUN BEFORE CASTING", 20, new Vector2(680f, 34f));
+                TextMeshProUGUI hint = Label("Hint", panel, "CHOOSE YOUR GUN BEFORE CASTING", 20, new Vector2(680f, 34f));
                 hint.rectTransform.anchoredPosition = new Vector2(0f, 42f);
                 Set(hud, "runController", run);
                 Set(hud, "shootoutController", shootout);
@@ -58,11 +60,11 @@ namespace Fishapocalypse.Fishing.Editor
                 }
             }
 
-            RectTransform selection = (RectTransform)canvas.transform.Find("Weapon Selection");
+            RectTransform selection = (RectTransform)uiRoot.Find("Weapon Selection");
             selection.anchorMin = selection.anchorMax = new Vector2(0.5f, 0f);
             selection.anchoredPosition = new Vector2(0f, 250f);
             selection.sizeDelta = new Vector2(690f, 120f);
-            Text selectionHint = selection.Find("Hint").GetComponent<Text>();
+            TextMeshProUGUI selectionHint = selection.Find("Hint").GetComponent<TextMeshProUGUI>();
             selectionHint.fontSize = 20;
             selectionHint.rectTransform.anchoredPosition = new Vector2(0f, 42f);
             selectionHint.rectTransform.sizeDelta = new Vector2(680f, 34f);
@@ -72,15 +74,15 @@ namespace Fishapocalypse.Fishing.Editor
                 RectTransform buttonRect = (RectTransform)selection.Find(selectionIds[i]);
                 buttonRect.sizeDelta = new Vector2(218f, 52f);
                 buttonRect.anchoredPosition = new Vector2((i - 1) * 230f, -16f);
-                Text label = buttonRect.Find("Label").GetComponent<Text>();
+                TextMeshProUGUI label = buttonRect.Find("Label").GetComponent<TextMeshProUGUI>();
                 label.fontSize = 20;
                 label.rectTransform.sizeDelta = buttonRect.sizeDelta;
             }
 
-            Transform existingShootout = canvas.transform.Find("Weapon Shootout HUD");
+            Transform existingShootout = uiRoot.Find("Weapon Shootout HUD");
             if (existingShootout == null)
             {
-                RectTransform panel = Rect("Weapon Shootout HUD", canvas.transform, Vector2.zero);
+                RectTransform panel = Rect("Weapon Shootout HUD", uiRoot, Vector2.zero);
                 panel.anchorMin = Vector2.zero;
                 panel.anchorMax = Vector2.one;
                 panel.offsetMin = panel.offsetMax = Vector2.zero;
@@ -91,9 +93,9 @@ namespace Fishapocalypse.Fishing.Editor
                 FishingWeaponCrosshair graphic = reticle.gameObject.AddComponent<FishingWeaponCrosshair>();
                 graphic.raycastTarget = false;
                 Set(graphic, "shootoutController", shootout);
-                Text ammo = Label("Ammunition", panel, "7 / 7", 26, new Vector2(300f, 40f));
+                TextMeshProUGUI ammo = Label("Ammunition", panel, "7 / 7", 26, new Vector2(300f, 40f));
                 BottomRight(ammo.rectTransform, new Vector2(-30f, 30f));
-                Text reload = Label("Reload", panel, "", 20, new Vector2(300f, 32f));
+                TextMeshProUGUI reload = Label("Reload", panel, "", 20, new Vector2(300f, 32f));
                 BottomRight(reload.rectTransform, new Vector2(-30f, 72f));
                 Set(shootout, "crosshair", reticle);
                 Set(shootout, "shootoutHud", group);
@@ -102,9 +104,9 @@ namespace Fishapocalypse.Fishing.Editor
             }
             else
             {
-                Text ammo = existingShootout.Find("Ammunition").GetComponent<Text>();
+                TextMeshProUGUI ammo = existingShootout.Find("Ammunition").GetComponent<TextMeshProUGUI>();
                 ammo.fontSize = 26;
-                Text reload = existingShootout.Find("Reload").GetComponent<Text>();
+                TextMeshProUGUI reload = existingShootout.Find("Reload").GetComponent<TextMeshProUGUI>();
                 reload.fontSize = 20;
             }
 
@@ -126,14 +128,17 @@ namespace Fishapocalypse.Fishing.Editor
             return rect;
         }
 
-        private static Text Label(string name, Transform parent, string value, int fontSize, Vector2 size)
+        private static TextMeshProUGUI Label(string name, Transform parent, string value, int fontSize, Vector2 size)
         {
-            Text text = Rect(name, parent, size).gameObject.AddComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            TextMeshProUGUI text = Rect(name, parent, size).gameObject.AddComponent<TextMeshProUGUI>();
+            text.font = TMP_Settings.defaultFontAsset;
             text.fontSize = fontSize;
-            text.alignment = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignmentOptions.Center;
             text.text = value;
             text.color = Color.white;
+            text.enableAutoSizing = false;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.overflowMode = TextOverflowModes.Truncate;
             text.raycastTarget = false;
             return text;
         }
@@ -142,7 +147,7 @@ namespace Fishapocalypse.Fishing.Editor
         {
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0f);
             rect.anchoredPosition = position;
-            rect.GetComponent<Text>().alignment = TextAnchor.MiddleRight;
+            rect.GetComponent<TextMeshProUGUI>().alignment = TextAlignmentOptions.Right;
         }
 
         private static void Set(UnityEngine.Object target, string property, UnityEngine.Object value)
