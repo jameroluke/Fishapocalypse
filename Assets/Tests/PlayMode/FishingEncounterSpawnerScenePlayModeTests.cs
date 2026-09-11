@@ -33,7 +33,7 @@ namespace Fishapocalypse.Tests.PlayMode
 
                 foreach (MonoBehaviour component in root.GetComponentsInChildren<MonoBehaviour>(true))
                 {
-                    if (component == null || component.GetType().Assembly != typeof(FishingPhase1Hud).Assembly)
+                    if (component == null || component.GetType().Assembly != typeof(FishingHud).Assembly)
                         continue;
                     foreach (FieldInfo field in component.GetType().GetFields(
                         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
@@ -51,7 +51,7 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(labelCount, Is.GreaterThan(0));
             Assert.That(bindingCount, Is.GreaterThan(0));
 
-            FishingPhase1Hud hud = Object.FindFirstObjectByType<FishingPhase1Hud>();
+            FishingHud hud = Object.FindFirstObjectByType<FishingHud>();
             Assert.That(hud, Is.Not.Null);
             Transform top = hud.transform.Find("Safe Area/Top Bar");
             Assert.That(top, Is.Not.Null);
@@ -133,7 +133,7 @@ namespace Fishapocalypse.Tests.PlayMode
 
             yield return null;
 
-            FishingPhase1Hud hud = Object.FindFirstObjectByType<FishingPhase1Hud>();
+            FishingHud hud = Object.FindFirstObjectByType<FishingHud>();
             Assert.That(hud, Is.Not.Null);
             Assert.That(hud.GetComponent<Canvas>(), Is.Not.Null);
 

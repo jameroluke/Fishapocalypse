@@ -207,8 +207,8 @@ namespace Fishapocalypse.Tests.PlayMode
             TextMeshProUGUI heightLabel = new GameObject("Shootout Height Label", typeof(RectTransform), typeof(TextMeshProUGUI))
                 .GetComponent<TextMeshProUGUI>();
             heightLabel.transform.SetParent(testRoot.transform);
-            FishingPhase1Hud phaseHud = new GameObject("Shared Fishing HUD")
-                .AddComponent<FishingPhase1Hud>();
+            FishingHud phaseHud = new GameObject("Shared Fishing HUD")
+                .AddComponent<FishingHud>();
             phaseHud.Configure(
                 runController,
                 null,
