@@ -1,16 +1,89 @@
 using TMPro;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using Fishapocalypse.Fishing;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace Fishapocalypse.Tests.PlayMode
 {
     public sealed class FishingEncounterSpawnerScenePlayModeTests
     {
+        [UnityTest]
+        public IEnumerator GameSceneCastButtonStartsDescentAndUpdatesHud()
+        {
+            AsyncOperation load = SceneManager.LoadSceneAsync("GameScene", LoadSceneMode.Single);
+            while (!load.isDone) yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            FishingRunController controller = Object.FindFirstObjectByType<FishingRunController>();
+            FishingHookMotor motor = Object.FindFirstObjectByType<FishingHookMotor>();
+            try
+            {
+                Assert.That(controller, Is.Not.Null);
+                Assert.That(motor, Is.Not.Null);
+                FishingHud hud = Object.FindFirstObjectByType<FishingHud>();
+                Assert.That(hud, Is.Not.Null, "The scene must retain its HUD script after a rename.");
+                Transform safeArea = hud.transform.Find("Safe Area");
+                Assert.That(safeArea, Is.Not.Null);
+                Button button = safeArea.Find("Cast Prompt/Cast Button").GetComponent<Button>();
+                CanvasGroup prompt = safeArea.Find("Cast Prompt").GetComponent<CanvasGroup>();
+                CanvasGroup intro = safeArea.Find("Intro Banner").GetComponent<CanvasGroup>();
+                TextMeshProUGUI status = safeArea.Find("Top Bar/Status").GetComponent<TextMeshProUGUI>();
+                Assert.That(controller.Phase, Is.EqualTo(FishingPhase.PreDive));
+                Assert.That(button.IsInteractable(), Is.True);
+                Assert.That(prompt.alpha, Is.EqualTo(1f));
+                Assert.That(intro.alpha, Is.EqualTo(1f));
+                Assert.That(status.text, Does.Contain("READY"));
+
+                EventSystem eventSystem = EventSystem.current;
+                Assert.That(eventSystem, Is.Not.Null);
+                RectTransform rect = (RectTransform)button.transform;
+                Canvas canvas = button.GetComponentInParent<Canvas>();
+                Camera eventCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay
+                    ? null : canvas.worldCamera;
+                var pointer = new PointerEventData(eventSystem)
+                {
+                    button = PointerEventData.InputButton.Left,
+                    position = RectTransformUtility.WorldToScreenPoint(
+                        eventCamera, rect.TransformPoint(rect.rect.center))
+                };
+                var hits = new List<RaycastResult>();
+                eventSystem.RaycastAll(pointer, hits);
+                Assert.That(hits, Is.Not.Empty, "The Cast button must receive UI raycasts.");
+                Assert.That(hits[0].gameObject.GetComponentInParent<Button>(), Is.EqualTo(button),
+                    $"The Cast button is covered by {hits[0].gameObject.name}.");
+
+                float initialY = motor.Body.position.y;
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerClickHandler);
+
+                Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Descending),
+                    "Clicking the scene button must invoke its runtime cast binding.");
+                Assert.That(button.interactable, Is.False);
+                Assert.That(prompt.alpha, Is.Zero);
+                Assert.That(prompt.interactable, Is.False);
+                Assert.That(prompt.blocksRaycasts, Is.False);
+                Assert.That(intro.alpha, Is.Zero);
+                Assert.That(status.text, Does.Contain("DESCENDING"));
+
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                Assert.That(motor.Body.position.y, Is.LessThan(initialY));
+            }
+            finally
+            {
+                // Stop the test run even on assertion failure, without reaching results or saving rewards.
+                if (motor != null) motor.StopMovement();
+                if (controller != null) controller.enabled = false;
+            }
+        }
+
         [UnityTest]
         public IEnumerator GameSceneUsesAssignedTmpLabelsAndPhoneSizedHeader()
         {

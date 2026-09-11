@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace Fishapocalypse.Fishing
 {
-    public sealed class FishingPhase1Hud : MonoBehaviour
+    public sealed class FishingHud : MonoBehaviour
     {
         [SerializeField] private FishingRunController runController;
         [SerializeField] private Button castButton;

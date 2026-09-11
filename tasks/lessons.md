@@ -1,5 +1,7 @@
 # Project Lessons
 
+- Treat missing gameplay HUD components and failed scene binding tests as functional defects: trace their button listeners and phase updates before calling them unrelated. After a script rename, verify serialized scene references resolve and test the actual UI click path, not just the controller method.
+
 - When gameplay randomness needs tuning, expose every relevant range, weight, seed, toggle, and pool/streaming capacity as validated `[SerializeField]` data instead of leaving balancing constants hard-coded.
 - When replacing planned weapons, update combat, shop labels/products, saved unlock migration, selection, upgrades, and crosshair together; an unlock entry alone is not an implemented weapon.
 - Keep an Inspector-configurable obstacle-free starting depth below the grapple; apply it to both soft hazards and hard obstacles during initial and streamed generation, and reset it for every run.
