@@ -20,6 +20,7 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private CanvasGroup shootoutHud;
         [SerializeField] private TextMeshProUGUI ammunitionLabel;
         [SerializeField] private TextMeshProUGUI reloadLabel;
+        [SerializeField] private FishingShootoutEffects shootoutEffects;
 
         [Header("Pistol")]
         [SerializeField, Min(1)] private int magazineCapacity = 7;
@@ -231,6 +232,7 @@ namespace Fishapocalypse.Fishing
             ConsumeRound();
             float cameraDistance = Mathf.Abs(worldCamera.transform.position.z);
             Vector3 world = worldCamera.ScreenToWorldPoint(new Vector3(screenPosition.x, screenPosition.y, cameraDistance));
+            shootoutEffects?.PlayShot(world, EquippedWeaponId, EffectiveShotRadius);
             float worldTolerance = 0f;
             if (useMobileTolerance && mobileHitTolerancePixels > 0f)
             {
@@ -252,6 +254,8 @@ namespace Fishapocalypse.Fishing
         {
             if (!CanFire()) return false;
             ConsumeRound();
+            if (collectible != null)
+                shootoutEffects?.PlayShot(collectible.transform.position, EquippedWeaponId, EffectiveShotRadius);
             if (collectible != null && collectible.IsAirborne) ApplyHit(collectible);
             ShotFired?.Invoke();
             return true;
@@ -443,6 +447,8 @@ namespace Fishapocalypse.Fishing
             if (!unresolvedFish.Contains(collectible) ||
                 !collectible.TryApplyPistolDamage(EffectiveDamage, out bool eliminated)) return;
             Debug.Log($"Shot hit fish: {collectible.DisplayName}. Eliminated: {eliminated}.", collectible);
+            // Emit before completion can deactivate or return the fish to its pool.
+            shootoutEffects?.PlayFishHit(collectible, eliminated);
             if (!eliminated) return;
 
             FishingRunTransactionResult reward = runController.RewardEliminatedFish(collectible);

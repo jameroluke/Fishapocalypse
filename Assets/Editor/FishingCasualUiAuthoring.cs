@@ -34,10 +34,12 @@ namespace Fishapocalypse.Fishing.Editor
                 safe = new GameObject("Safe Area", typeof(RectTransform), typeof(FishingSafeArea)).transform;
                 safe.SetParent(canvas.transform, false);
                 Stretch((RectTransform)safe);
-                foreach (Transform child in canvas.transform.Cast<Transform>().Where(t => t != safe).ToArray()) child.SetParent(safe, false);
+                foreach (Transform child in canvas.transform.Cast<Transform>()
+                    .Where(t => t != safe && t.name != "Harbor Shop Overlay").ToArray()) child.SetParent(safe, false);
             }
-            foreach (Image img in safe.GetComponentsInChildren<Image>(true))
+            foreach (Image img in canvas.GetComponentsInChildren<Image>(true))
             {
+                if (img.name == "Harbor Shop Overlay" || img.transform.parent?.name == "Tier Stars") continue;
                 if (img.GetComponent<Button>() != null)
                 {
                     Skin(img, "Button/Button01_195_Blue.png");
@@ -92,7 +94,7 @@ namespace Fishapocalypse.Fishing.Editor
             }
             var title = safe.Find("Intro Banner/Title").GetComponent<TextMeshProUGUI>(); title.fontSize = 52; title.color = new Color(1, .83f, .3f);
             var subtitle = safe.Find("Intro Banner/Subtitle").GetComponent<TextMeshProUGUI>(); subtitle.fontSize = 24; subtitle.rectTransform.sizeDelta = new Vector2(650, 64); subtitle.rectTransform.anchoredPosition = new Vector2(0, -36);
-            var shop = bucks.Find("Harbor Shop Panel");
+            var shop = canvas.GetComponentInChildren<FishingHarborShopTabs>(true).transform;
             var tabs = shop.GetComponent<FishingHarborShopTabs>();
             var tabData = new SerializedObject(tabs);
             tabData.FindProperty("selectedColor").colorValue = new Color(.6f, 1f, 1f);
@@ -128,4 +130,3 @@ namespace Fishapocalypse.Fishing.Editor
         }
     }
 }
-

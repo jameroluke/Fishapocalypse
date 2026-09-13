@@ -60,11 +60,12 @@ namespace Fishapocalypse.Fishing
 
             float deltaTime = Mathf.Min(Time.deltaTime, 0.05f);
             reelPresentationTime += deltaTime;
-            Vector2 target = presentationConfig.GetReelHangLocalPosition(attachmentIndex);
+            Vector3 target = presentationConfig.GetReelHangLocalPosition(attachmentIndex);
+            target.z = attachmentIndex * presentationConfig.CaughtItemDepthSpacing;
             float swayPhase = reelPresentationTime * presentationConfig.ReelSwayFrequency + attachmentIndex * 0.85f;
             target.x += Mathf.Sin(swayPhase) * presentationConfig.ReelSwayAmplitude;
 
-            Vector3 displacement = (Vector3)target - transform.localPosition;
+            Vector3 displacement = target - transform.localPosition;
             reelLocalVelocity += displacement * (presentationConfig.ReelSpringStrength * deltaTime);
             reelLocalVelocity *= Mathf.Exp(-presentationConfig.ReelDamping * deltaTime);
             transform.localPosition += reelLocalVelocity * deltaTime;
@@ -140,7 +141,8 @@ namespace Fishapocalypse.Fishing
             transform.SetParent(attachmentRoot, false);
 
             Vector2 backPosition = runConfig.GetCaughtBackLocalPosition(attachmentIndex);
-            transform.localPosition = new Vector3(backPosition.x, backPosition.y, 0f);
+            transform.localPosition = new Vector3(
+                backPosition.x, backPosition.y, attachmentIndex * runConfig.CaughtItemDepthSpacing);
             transform.localRotation = Quaternion.identity;
             transform.localScale = Vector3.one * runConfig.CaughtItemScale;
             return true;

@@ -13,6 +13,9 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private TextMeshProUGUI priceLabel;
         [SerializeField] private TextMeshProUGUI statusLabel;
         [SerializeField] private Button purchaseButton;
+        [SerializeField] private Image[] tierStars = Array.Empty<Image>();
+        [SerializeField] private Sprite ownedStarSprite;
+        [SerializeField] private Sprite unownedStarSprite;
 
         private FishingEconomyController economy;
         private FishingEconomyProduct anchorProduct;
@@ -91,6 +94,9 @@ namespace Fishapocalypse.Fishing
         private void RefreshUpgradeCard()
         {
             int currentTier = economy.GetOwnedTier(anchorProduct.Kind);
+            for (int i = 0; i < tierStars.Length; i++)
+                if (tierStars[i] != null)
+                    tierStars[i].sprite = i < currentTier ? ownedStarSprite : unownedStarSprite;
             if (currentTier < 0 || !economy.Catalog.TryGetTierProduct(
                 anchorProduct.Kind, currentTier, out FishingEconomyProduct currentProduct))
             {
@@ -113,7 +119,7 @@ namespace Fishapocalypse.Fishing
                 label.color = new Color(0.45f, 1f, 0.65f);
                 if (priceLabel != null && statusLabel != null)
                 {
-                    priceLabel.text = $"TIER {currentTier}   MAXED";
+                    priceLabel.text = "MAXED";
                     priceLabel.color = new Color(0.45f, 1f, 0.65f);
                     statusLabel.text = "ALL UPGRADES OWNED";
                     statusLabel.color = new Color(0.45f, 1f, 0.65f);
@@ -133,7 +139,7 @@ namespace Fishapocalypse.Fishing
 
             if (priceLabel != null && statusLabel != null)
             {
-                priceLabel.text = $"TIER {currentTier} TO {nextProduct.Tier}   {price}";
+                priceLabel.text = price;
                 priceLabel.color = new Color(0.45f, 0.91f, 0.77f);
                 statusLabel.text = !prerequisiteOwned ? "PREVIOUS UPGRADE REQUIRED"
                     : !affordable ? "NOT ENOUGH FISH BUCKS" : "UPGRADE";
@@ -143,7 +149,7 @@ namespace Fishapocalypse.Fishing
             }
 
             string state = !prerequisiteOwned ? "LOCKED" : !affordable ? "UNAFFORDABLE" : "UPGRADE";
-            label.text += $"     TIER {currentTier} TO {nextProduct.Tier}     {price}     {state}";
+            label.text += $"     {price}     {state}";
             label.color = purchaseButton.interactable ? Color.white : new Color(0.65f, 0.68f, 0.75f);
         }
 

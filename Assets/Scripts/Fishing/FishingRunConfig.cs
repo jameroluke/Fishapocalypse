@@ -31,6 +31,8 @@ namespace Fishapocalypse.Fishing
         [SerializeField] private Vector2 reelHangOffset = new Vector2(0.42f, -0.65f);
         [SerializeField] private Vector2 reelHangRowStep = new Vector2(0.06f, -0.3f);
         [SerializeField, Min(0.01f)] private float caughtItemScale = 0.7f;
+        [Tooltip("Depth separation between hooked items to keep overlapping animated sprites in a stable draw order.")]
+        [SerializeField, Min(0.001f)] private float caughtItemDepthSpacing = 0.01f;
         [SerializeField, Min(0.01f)] private float reelSpringStrength = 45f;
         [SerializeField, Min(0f)] private float reelDamping = 8f;
         [SerializeField, Min(0f)] private float reelSwayAmplitude = 0.1f;
@@ -52,6 +54,7 @@ namespace Fishapocalypse.Fishing
         public float LaunchAngularSpeed => launchAngularSpeed;
         public float MinimumAirborneApexHeight => minimumAirborneApexHeight;
         public float CaughtItemScale => caughtItemScale;
+        public float CaughtItemDepthSpacing => Mathf.Max(0.001f, caughtItemDepthSpacing);
         public float ReelSpringStrength => reelSpringStrength;
         public float ReelDamping => reelDamping;
         public float ReelSwayAmplitude => reelSwayAmplitude;
@@ -104,6 +107,7 @@ namespace Fishapocalypse.Fishing
             launchAngularSpeed = Mathf.Max(0f, launchAngularSpeed);
             minimumAirborneApexHeight = Mathf.Max(0f, minimumAirborneApexHeight);
             caughtItemScale = Mathf.Max(0.01f, caughtItemScale);
+            caughtItemDepthSpacing = Mathf.Max(0.001f, caughtItemDepthSpacing);
             reelSpringStrength = Mathf.Max(0.01f, reelSpringStrength);
             reelDamping = Mathf.Max(0f, reelDamping);
             reelSwayAmplitude = Mathf.Max(0f, reelSwayAmplitude);

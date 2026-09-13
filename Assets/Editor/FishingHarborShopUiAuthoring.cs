@@ -31,7 +31,21 @@ namespace Fishapocalypse.Fishing.Editor
 
             SerializedObject serialized = new SerializedObject(hud);
             GameObject panelObject = (GameObject)serialized.FindProperty("shopPanel").objectReferenceValue;
+            if (panelObject.name == "Harbor Shop Overlay")
+                panelObject = panelObject.transform.Find("Harbor Shop Panel").gameObject;
             RectTransform panel = (RectTransform)panelObject.transform;
+            Canvas canvas = hud.GetComponentInParent<Canvas>();
+            RectTransform overlay = Child(canvas.transform, "Harbor Shop Overlay");
+            Stretch(overlay, 0f, 0f, 0f, 0f);
+            overlay.SetAsLastSibling();
+            Image backdrop = GetOrAdd<Image>(overlay.gameObject);
+            backdrop.sprite = null;
+            backdrop.color = Color.black;
+            backdrop.raycastTarget = true;
+            panel.SetParent(overlay, false);
+            panel.gameObject.SetActive(true);
+            overlay.gameObject.SetActive(false);
+            Set(hud, "shopPanel", overlay.gameObject);
             RectTransform content = (RectTransform)serialized.FindProperty("shopContent").objectReferenceValue;
             TextMeshProUGUI wallet = (TextMeshProUGUI)serialized.FindProperty("walletBalanceLabel").objectReferenceValue;
             TextMeshProUGUI status = (TextMeshProUGUI)serialized.FindProperty("shopStatusLabel").objectReferenceValue;
@@ -81,7 +95,7 @@ namespace Fishapocalypse.Fishing.Editor
                 new Color(0.66f, 0.79f, 0.86f));
 
             RectTransform viewport = (RectTransform)content.parent;
-            Stretch(viewport, 20f, 190f, 36f, 68f);
+            Stretch(viewport, 20f, 190f, 36f, 110f);
             Mask mask = viewport.GetComponent<Mask>();
             if (mask != null) Undo.DestroyObjectImmediate(mask);
             GetOrAdd<RectMask2D>(viewport.gameObject);
@@ -98,7 +112,7 @@ namespace Fishapocalypse.Fishing.Editor
             GridLayoutGroup grid = GetOrAdd<GridLayoutGroup>(content.gameObject);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 2;
-            grid.cellSize = new Vector2(296f, 154f);
+            grid.cellSize = new Vector2(296f, 188f);
             grid.spacing = new Vector2(12f, 12f);
             grid.padding = new RectOffset(8, 8, 8, 8);
             grid.childAlignment = TextAnchor.UpperLeft;
@@ -114,7 +128,7 @@ namespace Fishapocalypse.Fishing.Editor
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             RectTransform track = Child(panel, "Shop Scrollbar");
-            Stretch(track, 656f, 190f, 4f, 68f);
+            Stretch(track, 656f, 190f, 4f, 110f);
             GetOrAdd<Image>(track.gameObject).color = new Color(0.08f, 0.15f, 0.19f);
             RectTransform handle = Child(track, "Handle");
             Stretch(handle, 0f, 0f, 0f, 0f);
@@ -141,13 +155,14 @@ namespace Fishapocalypse.Fishing.Editor
                 Style(label, displayName, 22, Color.white);
                 label.fontStyle = FontStyles.Bold;
                 TextMeshProUGUI price = GetOrAdd<TextMeshProUGUI>(Child(row.transform, "Price").gameObject);
-                Place(price.rectTransform, 16f, 70f, 264f, 32f);
+                Place(price.rectTransform, 16f, 104f, 264f, 32f);
                 Style(price, string.Empty, 24, new Color(0.45f, 0.91f, 0.77f));
                 TextMeshProUGUI availability = GetOrAdd<TextMeshProUGUI>(Child(row.transform, "Status").gameObject);
-                Place(availability.rectTransform, 16f, 116f, 264f, 24f);
+                Place(availability.rectTransform, 16f, 150f, 264f, 24f);
                 Style(availability, string.Empty, 16, new Color(0.72f, 0.8f, 0.86f));
                 Set(row, "priceLabel", price);
                 Set(row, "statusLabel", availability);
+                AuthorTierStars(row, product, economy.Catalog);
             }
 
             Set(tabs, "economyController", economy);
@@ -158,6 +173,38 @@ namespace Fishapocalypse.Fishing.Editor
             EditorSceneManager.MarkSceneDirty(panelObject.scene);
             EditorSceneManager.SaveScene(panelObject.scene);
             Debug.Log($"Portrait Harbor Shop authored with four tabs and {cards.Length} progressive category cards.");
+        }
+
+        private static void AuthorTierStars(FishingShopProductRow row, FishingEconomyProduct product,
+            FishingEconomyCatalog catalog)
+        {
+            const string icons = "Assets/Layer Lab/GUI Pro-CasualGame/ResourcesData/Sprites/Components/IconMisc/";
+            Sprite owned = AssetDatabase.LoadAssetAtPath<Sprite>(icons + "Icon_ImageIcon_StarGrade_s_On.png");
+            Sprite unowned = AssetDatabase.LoadAssetAtPath<Sprite>(icons + "Icon_ImageIcon_StarGrade_s_Off.png");
+            if (owned == null || unowned == null) throw new InvalidOperationException("Shop star sprites missing.");
+            int count = product == null || product.Kind == FishingProductKind.WeaponUnlock ? 0
+                : catalog.Products.Where(p => p != null && p.Kind == product.Kind).Max(p => p.Tier);
+            RectTransform strip = Child(row.transform, "Tier Stars");
+            Place(strip, 16f, 70f, 264f, 28f);
+            foreach (Transform child in strip.Cast<Transform>().ToArray()) Undo.DestroyObjectImmediate(child.gameObject);
+            SerializedObject data = new SerializedObject(row);
+            SerializedProperty stars = data.FindProperty("tierStars");
+            stars.arraySize = count;
+            float step = Mathf.Min(34f, 264f / Mathf.Max(1, count));
+            for (int i = 0; i < count; i++)
+            {
+                RectTransform rect = Child(strip, "Star " + (i + 1));
+                Place(rect, i * step, 0f, Mathf.Min(28f, step), 28f);
+                Image star = GetOrAdd<Image>(rect.gameObject);
+                star.sprite = unowned;
+                star.preserveAspect = true;
+                star.raycastTarget = false;
+                stars.GetArrayElementAtIndex(i).objectReferenceValue = star;
+            }
+            data.FindProperty("ownedStarSprite").objectReferenceValue = owned;
+            data.FindProperty("unownedStarSprite").objectReferenceValue = unowned;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            strip.gameObject.SetActive(count > 0);
         }
 
         private static FishingShopProductRow[] ReconcileCategoryCards(

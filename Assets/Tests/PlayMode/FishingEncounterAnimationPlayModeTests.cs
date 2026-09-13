@@ -176,6 +176,60 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(fishCount, Is.EqualTo(8));
         }
 
+        [UnityTest]
+        public IEnumerator OverlappingCatchKeepsDistinctDepthsThroughReelLaunchAndPoolReuse()
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                PrefabFolder + "/Fish/Small Fry A.prefab");
+            var attachment = new GameObject("Catch Attachment");
+            attachment.transform.SetParent(testRoot.transform, false);
+            var fish = new List<FishingCollectible>();
+            var originalPositions = new List<Vector3>();
+            for (int i = 0; i < 50; i++)
+            {
+                var item = Object.Instantiate(prefab, testRoot.transform).GetComponent<FishingCollectible>();
+                originalPositions.Add(item.transform.position);
+                Assert.That(item.TryAttach(attachment.transform, i, config), Is.True);
+                fish.Add(item);
+            }
+
+            AssertDistinctDepths(fish);
+            foreach (FishingCollectible item in fish) item.BeginReelPresentation();
+            for (int frame = 0; frame < 30; frame++)
+            {
+                attachment.transform.position += new Vector3(0.02f, 0.1f, 0f);
+                yield return null;
+                AssertDistinctDepths(fish);
+            }
+
+            foreach (FishingCollectible item in fish)
+            {
+                Assert.That(item.TryLaunch(testRoot.transform, Vector2.up * 5f, 0f, 30f), Is.True);
+            }
+            yield return new WaitForFixedUpdate();
+            yield return null;
+            AssertDistinctDepths(fish);
+
+            for (int i = 0; i < fish.Count; i++)
+            {
+                fish[i].ResetCollection();
+                Assert.That(fish[i].transform.position, Is.EqualTo(originalPositions[i]));
+                Assert.That(fish[i].TryAttach(attachment.transform, fish.Count - 1 - i, config), Is.True);
+            }
+            fish.Reverse();
+            AssertDistinctDepths(fish);
+        }
+
+        private static void AssertDistinctDepths(List<FishingCollectible> fish)
+        {
+            for (int i = 1; i < fish.Count; i++)
+            {
+                float separation = fish[i].transform.position.z - fish[i - 1].transform.position.z;
+                Assert.That(separation, Is.GreaterThan(0.0005f),
+                    "Overlapping animated catches must retain a stable depth order, including during reel sway.");
+            }
+        }
+
         private List<GameObject> InstantiateEncounters()
         {
             string[] guids = AssetDatabase.FindAssets("t:Prefab", new[] { PrefabFolder });

@@ -1,5 +1,9 @@
 # Project Lessons
 
+- The Fishapocalypse grapple has three hook prongs. Preserve that three-pronged design in asset prompts instead of describing a single fishing hook.
+
+- When writing game asset image prompts, specify pixel resolution, subject size within the canvas, and the requested background; use explicit transparent alpha background wording for clear-background assets.
+
 - Treat missing gameplay HUD components and failed scene binding tests as functional defects: trace their button listeners and phase updates before calling them unrelated. After a script rename, verify serialized scene references resolve and test the actual UI click path, not just the controller method.
 
 - When gameplay randomness needs tuning, expose every relevant range, weight, seed, toggle, and pool/streaming capacity as validated `[SerializeField]` data instead of leaving balancing constants hard-coded.
