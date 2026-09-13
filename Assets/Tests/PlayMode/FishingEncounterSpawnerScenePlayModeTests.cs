@@ -147,9 +147,18 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(grapple, Is.Not.Null);
             Transform visual = grapple.transform.Find("Hook Visual");
             Assert.That(visual, Is.Not.Null);
-            Assert.That(visual.Find("Left Grapple Jaw"), Is.Not.Null);
-            Assert.That(visual.Find("Right Grapple Jaw"), Is.Not.Null);
-            Assert.That(visual.GetComponentsInChildren<LineRenderer>(true), Has.Length.EqualTo(3));
+            SpriteRenderer sprite = visual.GetComponent<SpriteRenderer>();
+            Assert.That(sprite, Is.Not.Null);
+            Assert.That(sprite.sprite, Is.Not.Null);
+            Assert.That(sprite.sprite.name, Is.EqualTo("ThreeProngedGrapple"));
+            Assert.That(sprite.enabled, Is.True);
+            Assert.That(sprite.bounds.size.y, Is.InRange(0.8f, 1.2f));
+            Assert.That(visual.GetComponentsInChildren<LineRenderer>(true), Is.Empty);
+            Transform attachment = visual.Find("Line Attachment");
+            Assert.That(attachment, Is.Not.Null);
+            yield return new WaitForEndOfFrame();
+            LineRenderer line = Object.FindFirstObjectByType<FishingLineView>().GetComponent<LineRenderer>();
+            Assert.That(Vector3.Distance(line.GetPosition(1), attachment.position), Is.LessThan(0.001f));
             Assert.That(grapple.GetComponent<CircleCollider2D>(), Is.Not.Null);
             Assert.That(grapple.GetComponent<FishingHookMotor>(), Is.Not.Null);
         }
