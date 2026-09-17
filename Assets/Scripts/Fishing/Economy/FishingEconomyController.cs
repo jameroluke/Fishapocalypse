@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Fishapocalypse.Platform;
 using UnityEngine;
 
 namespace Fishapocalypse.Fishing
@@ -81,7 +82,13 @@ namespace Fishapocalypse.Fishing
 
         public string EquippedWeaponId => wallet != null ? wallet.EquippedWeaponId : "pistol";
         public bool IsWeaponUnlocked(string weaponId) => wallet != null ? wallet.IsWeaponUnlocked(weaponId) : weaponId == "pistol";
-        public bool TryEquipWeapon(string weaponId) => wallet != null && wallet.TryEquipWeapon(weaponId);
+        public bool TryEquipWeapon(string weaponId)
+        {
+            string previous = EquippedWeaponId;
+            if (wallet == null || !wallet.TryEquipWeapon(weaponId)) return false;
+            if (previous != weaponId) FishingPokiService.Measure("weapon", weaponId, "selected");
+            return true;
+        }
         public float ResolveWeaponEffect(FishingProductKind kind, float fallback)
         {
             return wallet != null && catalog.TryGetTierEffect(kind, wallet.GetOwnedTier(kind), out float value)
@@ -123,6 +130,19 @@ namespace Fishapocalypse.Fishing
 
         private void OnTransactionCommitted(FishingCurrencyTransaction transaction)
         {
+            if (transaction.Reason == FishingCurrencyTransactionReason.ShopPurchase &&
+                catalog.TryGetProduct(transaction.SourceId, out FishingEconomyProduct purchased))
+            {
+                FishingPokiService.Measure("shop-item", purchased.ProductId, "purchased");
+                if (purchased.Kind == FishingProductKind.WeaponUnlock)
+                    FishingPokiService.Measure("weapon", purchased.WeaponId, "unlocked");
+            }
+            else if (transaction.Reason == FishingCurrencyTransactionReason.RunSettlement)
+            {
+                FishingPokiService.Measure("economy", "settled-payout",
+                    FishingPokiTelemetry.CurrencyBucket(transaction.AppliedAmount));
+            }
+
             Debug.Log(
                 $"Fish Bucks {transaction.Reason}: reference={transaction.ReferenceId}, " +
                 $"source={transaction.SourceId}, requested={transaction.RequestedAmount}, " +

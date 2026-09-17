@@ -2,6 +2,7 @@ using TMPro;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Fishapocalypse.Platform;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -48,6 +49,33 @@ namespace Fishapocalypse.Fishing
         private int payoutMultiplier = 1;
         private bool settlementStarted;
         private bool settled;
+        private readonly HashSet<string> visibleTelemetryButtons = new HashSet<string>();
+
+        private void LateUpdate()
+        {
+            TrackButtonVisibility(openShopButton, "shop-predive");
+            TrackButtonVisibility(resultsShopButton, "shop-results");
+            TrackButtonVisibility(settleButton, "settle-payout");
+            TrackButtonVisibility(nextRunButton, "next-run");
+            TrackButtonVisibility(closeShopButton, "close-shop");
+        }
+
+        private void TrackButtonVisibility(Button button, string placement)
+        {
+            bool coveredByShop = shopPanel != null && shopPanel.activeInHierarchy &&
+                button != closeShopButton;
+            bool visible = !coveredByShop && FishingPokiTelemetry.IsVisible(button);
+            if (visible && visibleTelemetryButtons.Add(placement))
+                FishingPokiService.Measure("button", placement, "visible");
+            else if (!visible) visibleTelemetryButtons.Remove(placement);
+        }
+
+        private void TrackButtonInteraction(Button button, string placement)
+        {
+            TrackButtonVisibility(button, placement);
+            if (visibleTelemetryButtons.Contains(placement) && button.IsInteractable())
+                FishingPokiService.Measure("button", placement, "interact");
+        }
 
         private void Awake()
         {
@@ -94,6 +122,7 @@ namespace Fishapocalypse.Fishing
 
         private void OnDisable()
         {
+            visibleTelemetryButtons.Clear();
             if (runController != null)
             {
                 runController.UnregisterResultsPresenter();
@@ -192,6 +221,7 @@ namespace Fishapocalypse.Fishing
         private void OnSettleClicked()
         {
             if (settlementStarted || settled || currentSummary == null || economyController == null) return;
+            TrackButtonInteraction(settleButton, "settle-payout");
             settlementStarted = true;
             RefreshNavigation();
             if (resultsStatusLabel != null) resultsStatusLabel.text = "Saving payout...";
@@ -216,6 +246,7 @@ namespace Fishapocalypse.Fishing
         private void OnNextRunClicked()
         {
             if (!settled || runController == null) return;
+            TrackButtonInteraction(nextRunButton, "next-run");
             currentSummary = null;
             settled = false;
             settlementStarted = false;
@@ -228,6 +259,9 @@ namespace Fishapocalypse.Fishing
         private void OnOpenShopClicked()
         {
             if (runController != null && runController.Phase == FishingPhase.Results && !settled) return;
+            bool fromResults = runController != null && runController.Phase == FishingPhase.Results;
+            TrackButtonInteraction(fromResults ? resultsShopButton : openShopButton,
+                fromResults ? "shop-results" : "shop-predive");
             if (shopPanel != null) shopPanel.SetActive(true);
             if (shopStatusLabel != null) shopStatusLabel.text = string.Empty;
             RefreshWalletAndShop();
@@ -236,6 +270,7 @@ namespace Fishapocalypse.Fishing
 
         private void OnCloseShopClicked()
         {
+            TrackButtonInteraction(closeShopButton, "close-shop");
             if (shopPanel != null) shopPanel.SetActive(false);
             RefreshNavigation();
         }

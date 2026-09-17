@@ -137,6 +137,7 @@ namespace Fishapocalypse.Fishing
 
         private void Update()
         {
+            if (Fishapocalypse.Platform.FishingPokiService.InputBlocked) { triggerHeld = false; return; }
             if (!IsActive || IsCompleting) return;
             UpdateCrosshair();
             UpdateReload();
@@ -263,6 +264,7 @@ namespace Fishapocalypse.Fishing
 
         public bool TryEquipWeapon(string weaponId)
         {
+            if (Fishapocalypse.Platform.FishingPokiService.InputBlocked) return false;
             if (runController == null || runController.Phase != FishingPhase.PreDive || IsActive ||
                 Economy == null || !Economy.TryEquipWeapon(weaponId)) return false;
             WeaponChanged?.Invoke(weaponId);
@@ -274,7 +276,8 @@ namespace Fishapocalypse.Fishing
         {
             triggerPosition = screenPosition;
             triggerUsesTouch = useMobileTolerance;
-            triggerHeld = held && IsActive && !IsCompleting && EquippedWeaponId == "laser";
+            triggerHeld = held && !Fishapocalypse.Platform.FishingPokiService.InputBlocked &&
+                IsActive && !IsCompleting && EquippedWeaponId == "laser";
         }
 
         private void OnPointerCanceled(InputAction.CallbackContext context) => triggerHeld = false;
@@ -408,7 +411,8 @@ namespace Fishapocalypse.Fishing
 
         private bool CanFire()
         {
-            return IsActive && !IsCompleting && runController != null &&
+            return !Fishapocalypse.Platform.FishingPokiService.InputBlocked &&
+                IsActive && !IsCompleting && runController != null &&
                 runController.Phase == FishingPhase.AirborneShootout && !IsReloading &&
                 (EquippedWeaponId == "laser" ? Time.time >= nextLaserShotTime : CurrentRounds > 0);
         }

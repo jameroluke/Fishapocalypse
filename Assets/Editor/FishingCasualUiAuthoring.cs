@@ -39,6 +39,7 @@ namespace Fishapocalypse.Fishing.Editor
             }
             foreach (Image img in canvas.GetComponentsInChildren<Image>(true))
             {
+                if (img.GetComponentInParent<FishingTitleLogo>() != null) continue;
                 if (img.name == "Harbor Shop Overlay" || img.transform.parent?.name == "Tier Stars") continue;
                 if (img.GetComponent<Button>() != null)
                 {
@@ -93,7 +94,9 @@ namespace Fishapocalypse.Fishing.Editor
                 var label = button.GetComponentInChildren<TextMeshProUGUI>(); Stretch(label.rectTransform); label.fontSize = 28;
             }
             var title = safe.Find("Intro Banner/Title").GetComponent<TextMeshProUGUI>(); title.fontSize = 52; title.color = new Color(1, .83f, .3f);
-            var subtitle = safe.Find("Intro Banner/Subtitle").GetComponent<TextMeshProUGUI>(); subtitle.fontSize = 24; subtitle.rectTransform.sizeDelta = new Vector2(650, 64); subtitle.rectTransform.anchoredPosition = new Vector2(0, -36);
+            bool hasLogo = safe.Find("Intro Banner/Game Logo") != null;
+            title.gameObject.SetActive(!hasLogo);
+            var subtitle = safe.Find("Intro Banner/Subtitle").GetComponent<TextMeshProUGUI>(); subtitle.fontSize = 24; subtitle.rectTransform.sizeDelta = new Vector2(650, 64); subtitle.rectTransform.anchoredPosition = new Vector2(0, hasLogo ? -174 : -36);
             var shop = canvas.GetComponentInChildren<FishingHarborShopTabs>(true).transform;
             var tabs = shop.GetComponent<FishingHarborShopTabs>();
             var tabData = new SerializedObject(tabs);
