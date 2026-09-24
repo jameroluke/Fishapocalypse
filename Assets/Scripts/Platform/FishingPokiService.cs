@@ -25,8 +25,8 @@ namespace Fishapocalypse.Platform
     {
         private static FishingPokiService instance;
         public static event Action<string, string, string> EventMeasured;
-        public static bool InputBlocked => instance != null &&
-            (instance.adPending || !instance.focused || instance.applicationPaused || Time.timeScale <= 0f);
+        public static bool InputBlocked => FishingGameplayPause.IsPaused || Time.timeScale <= 0f ||
+            (instance != null && (instance.adPending || !instance.focused || instance.applicationPaused));
 
         private readonly Queue<Action> pendingEvents = new Queue<Action>();
         private readonly List<InputDevice> disabledDevices = new List<InputDevice>();
@@ -39,8 +39,7 @@ namespace Fishapocalypse.Platform
         private bool ready, loaded, loadingSent, gameplaySent, adPending;
         private bool hasStartedGameplay;
         private bool focused = true, applicationPaused, suspended;
-        private float previousTimeScale;
-        private bool previousAudioPause;
+        private IDisposable suspensionPause;
         private int adSequence;
         private Action<bool> adCompletion;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -238,15 +237,12 @@ namespace Fishapocalypse.Platform
             suspended = shouldSuspend;
             if (suspended)
             {
-                previousTimeScale = Time.timeScale;
-                previousAudioPause = AudioListener.pause;
-                Time.timeScale = 0f;
-                AudioListener.pause = true;
+                suspensionPause = FishingGameplayPause.Pause();
             }
             else
             {
-                Time.timeScale = previousTimeScale;
-                AudioListener.pause = previousAudioPause;
+                suspensionPause?.Dispose();
+                suspensionPause = null;
             }
         }
 

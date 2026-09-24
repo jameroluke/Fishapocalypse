@@ -7,6 +7,10 @@
 <head>
 	<meta charset="utf-8">
 	<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+	<!-- poki include head -->
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="stylesheet" href="portrait.css">
+	<!-- poki include end -->
 
 	<title>{{{PRODUCT_NAME}}} - Play on Poki</title>
 
@@ -15,7 +19,7 @@
 	window.config = {
 		loader: 'unity-2020',
 		debug: {{{DEVELOPMENT_PLAYER}}},
-		maxRatio: 16 / 9,
+		maxRatio: 9 / 16,
 		minRatio: 9 / 16,
 
 		title: '{{{PRODUCT_NAME}}}',
@@ -27,7 +31,8 @@
 			"poki_template_version": 1,
 			"extra_html": {
 				"head": [
-					"<!-- will be copied to the resulting head //-->"
+					"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+					"<link rel=\"stylesheet\" href=\"portrait.css\">"
 				],
 				"body": [
 					"<!-- will be copied to the resulting body //-->",

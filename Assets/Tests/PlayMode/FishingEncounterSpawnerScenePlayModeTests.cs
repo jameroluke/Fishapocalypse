@@ -28,6 +28,8 @@ namespace Fishapocalypse.Tests.PlayMode
             {
                 Assert.That(controller, Is.Not.Null);
                 Assert.That(motor, Is.Not.Null);
+                FishingFirstTimeTutorial tutorial = Object.FindFirstObjectByType<FishingFirstTimeTutorial>();
+                if (tutorial != null) tutorial.enabled = false;
                 FishingHud hud = Object.FindFirstObjectByType<FishingHud>();
                 Assert.That(hud, Is.Not.Null, "The scene must retain its HUD script after a rename.");
                 Transform safeArea = hud.transform.Find("Safe Area");
@@ -185,6 +187,8 @@ namespace Fishapocalypse.Tests.PlayMode
             const int DefaultPrewarmCount = 32 + 64 + 16;
             Assert.That(spawner.CreatedEncounterCount, Is.EqualTo(DefaultPrewarmCount));
             Assert.That(spawner.ActiveEncounterCount, Is.Zero);
+            FishingFirstTimeTutorial tutorial = Object.FindFirstObjectByType<FishingFirstTimeTutorial>();
+            if (tutorial != null) tutorial.enabled = false;
             Assert.That(controller.TryCast(), Is.True);
 
             float surfaceY = controller.HookPosition.y + controller.CurrentDepth;

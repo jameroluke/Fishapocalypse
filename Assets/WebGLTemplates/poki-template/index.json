@@ -2,7 +2,8 @@
 	"poki_template_version": 1,
 	"extra_html": {
 	  "head": [
-		"<!-- will be copied to the resulting head //-->"
+		"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+		"<link rel=\"stylesheet\" href=\"portrait.css\">"
 	  ],
 	  "body": [
 		"<!-- will be copied to the resulting body //-->",

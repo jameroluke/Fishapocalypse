@@ -16,6 +16,8 @@ public static class FishingPokiBuild
             return;
         }
         PlayerSettings.WebGL.template = "PROJECT:poki-template";
+        PlayerSettings.defaultWebScreenWidth = 540;
+        PlayerSettings.defaultWebScreenHeight = 960;
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         PlayerSettings.WebGL.nameFilesAsHashes = true;
         string output = Path.GetFullPath("Builds/Poki");
