@@ -192,14 +192,15 @@ namespace Fishapocalypse.Tests.PlayMode
             Assert.That(controller.TryCast(), Is.True);
 
             float surfaceY = controller.HookPosition.y + controller.CurrentDepth;
+            float maxDepth = controller.EffectiveMaxLineDepth;
             motor.Body.position = new Vector2(
                 motor.Body.position.x,
-                surfaceY - controller.Config.MaxLineDepth + 1f);
+                surfaceY - maxDepth + 1f);
             yield return null;
 
             Assert.That(spawner.IsGenerationComplete, Is.True);
             Assert.That(spawner.GeneratedThroughDepth,
-                Is.InRange(controller.Config.MaxLineDepth - 2.25f, controller.Config.MaxLineDepth));
+                Is.InRange(maxDepth - 2.25f, maxDepth));
             Assert.That(spawner.ActiveEncounterCount, Is.GreaterThan(0));
             Assert.That(spawner.CreatedEncounterCount, Is.EqualTo(DefaultPrewarmCount),
                 "Streaming the complete configured depth should not allocate beyond prewarm.");
