@@ -105,10 +105,56 @@ namespace Fishapocalypse.Fishing.Editor
             Place(shop.Find("Close"), 508, 1028, 148, 72);
             foreach (var button in shop.Find("Weapon Tabs").GetComponentsInChildren<Button>()) ((RectTransform)button.transform).sizeDelta = new Vector2(152, 64);
             foreach (var label in shop.GetComponentsInChildren<TextMeshProUGUI>(true)) if (label.name == "Status") label.fontSize = 20;
+            ApplyWeaponIcons(canvas);
             EditorSceneManager.MarkSceneDirty(canvas.gameObject.scene);
             EditorSceneManager.SaveScene(canvas.gameObject.scene);
 
             Debug.Log("Casual Game UI applied: TextMeshPro, supplied sprites, 224-unit mobile header and safe area.");
+        }
+
+        public static void ApplyWeaponIcons(Canvas canvas)
+        {
+            Transform selection = canvas.transform.Find("Safe Area/Weapon Selection");
+            Transform tabs = canvas.transform.Find("Harbor Shop Overlay/Harbor Shop Panel/Weapon Tabs");
+            Sprite hookSprite = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/Grapple/ThreeProngedGrapple.png")
+                .OfType<Sprite>().Single(s => s.name == "ThreeProngedGrapple");
+            SetWeaponIcon(tabs.Find("hook Tab"), hookSprite, 44f, 20f);
+            foreach (string title in new[] { "Pistol", "Shotgun", "Laser" })
+            {
+                string asset = title + " Icon";
+                Sprite sprite = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/Icons/" + asset + ".png")
+                    .OfType<Sprite>().Single(s => s.name == asset + "_0");
+                string id = title.ToLowerInvariant();
+                SetWeaponIcon(selection.Find(id), sprite, 70f, 23f);
+                SetWeaponIcon(tabs.Find(id + " Tab"), sprite, 44f, 20f);
+            }
+        }
+
+        private static void SetWeaponIcon(Transform button, Sprite sprite, float width, float fontSize)
+        {
+            Transform icon = button.Find("Weapon Icon");
+            if (icon == null)
+            {
+                icon = new GameObject("Weapon Icon", typeof(RectTransform), typeof(Image)).transform;
+                icon.SetParent(button, false);
+                icon.gameObject.layer = button.gameObject.layer;
+            }
+            var image = icon.GetComponent<Image>();
+            var rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, .5f);
+            rect.anchoredPosition = new Vector2(8f, 0f);
+            rect.sizeDelta = new Vector2(width, width * .8f);
+            image.sprite = sprite;
+            image.type = Image.Type.Simple;
+            image.color = Color.white;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+
+            var label = button.Find("Label").GetComponent<TextMeshProUGUI>();
+            Stretch(label.rectTransform);
+            label.rectTransform.offsetMin = new Vector2(width + 12f, 2f);
+            label.rectTransform.offsetMax = new Vector2(-6f, -2f);
+            label.fontSize = fontSize;
         }
 
         private static void Skin(Image image, string path)
