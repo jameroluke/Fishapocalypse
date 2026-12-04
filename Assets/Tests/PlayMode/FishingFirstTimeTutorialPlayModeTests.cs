@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections;
 using Fishapocalypse.Fishing;
-using Fishapocalypse.Platform;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -159,7 +158,7 @@ namespace Fishapocalypse.Tests.PlayMode
             Vector2 frozenPosition = motor.Body.position;
             Assert.That(Time.timeScale, Is.Zero);
             Assert.That(AudioListener.pause, Is.True);
-            Assert.That(FishingPokiService.InputBlocked, Is.True);
+            Assert.That(FishingGameplayPause.IsPaused, Is.True);
             Assert.That(run.SetSteering(1f), Is.False);
             yield return new WaitForSecondsRealtime(0.06f);
             Assert.That(motor.Body.position, Is.EqualTo(frozenPosition));
@@ -554,39 +553,6 @@ namespace Fishapocalypse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ReturningFocusDoesNotResumeAnOpenFishGuide()
-        {
-            FishingPokiService service = AddPlatformService();
-            Time.timeScale = 0.5f;
-            yield return ShowFishingGuide();
-            service.SendMessage("OnApplicationFocus", false);
-            service.SendMessage("OnApplicationFocus", true);
-            Assert.That(tutorial.IsPaused, Is.True);
-            Assert.That(Time.timeScale, Is.Zero);
-            Assert.That(FishingPokiService.InputBlocked, Is.True);
-            continueButton.onClick.Invoke();
-            Assert.That(Time.timeScale, Is.EqualTo(0.5f));
-            Assert.That(FishingPokiService.InputBlocked, Is.False);
-        }
-
-        [UnityTest]
-        public IEnumerator DisablingTheGuideDuringFocusLossPreservesThePlatformPause()
-        {
-            FishingPokiService service = AddPlatformService();
-            Time.timeScale = 0.4f;
-            yield return ShowFishingGuide();
-            service.SendMessage("OnApplicationFocus", false);
-            tutorial.enabled = false;
-            Assert.That(tutorial.IsShowing, Is.False);
-            Assert.That(Time.timeScale, Is.Zero);
-            Assert.That(FishingPokiService.InputBlocked, Is.True);
-            service.SendMessage("OnApplicationFocus", true);
-            Assert.That(Time.timeScale, Is.EqualTo(0.4f));
-            Assert.That(FishingPokiService.InputBlocked, Is.False);
-            Assert.That(PlayerPrefs.HasKey(progressKey + ".FishingFish"), Is.False);
-        }
-
-        [UnityTest]
         public IEnumerator AnotherPauseOwnerPreventsTheGuidedShotWithoutCompletingIt()
         {
             yield return LaunchFish();
@@ -708,15 +674,6 @@ namespace Fishapocalypse.Tests.PlayMode
             return rock.AddComponent<FishingHardObstacle>();
         }
 
-        private FishingPokiService AddPlatformService()
-        {
-            var service = root.AddComponent<FishingPokiService>();
-            service.Initialize(new ReadyPokiClient());
-            service.Bind(run);
-            service.MarkLoadingFinished();
-            return service;
-        }
-
         private GameObject Child(string name)
         {
             var child = new GameObject(name);
@@ -738,17 +695,6 @@ namespace Fishapocalypse.Tests.PlayMode
             var text = label.GetComponent<TextMeshProUGUI>();
             text.raycastTarget = false;
             return text;
-        }
-
-        private sealed class ReadyPokiClient : IFishingPokiClient
-        {
-            public void Initialize(Action ready) => ready();
-            public void LoadingFinished() { }
-            public void GameplayStart() { }
-            public void GameplayStop() { }
-            public void CommercialBreak(Action completed) => completed();
-            public void RewardedBreak(Action<bool> completed) => completed(false);
-            public void Measure(string category, string what, string action) { }
         }
     }
 }

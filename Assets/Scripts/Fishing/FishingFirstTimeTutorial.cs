@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using Fishapocalypse.Platform;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -258,7 +257,7 @@ namespace Fishapocalypse.Fishing
                 targetFish == null || shootoutController == null || !ContainsScreenPoint(screenPosition)) return false;
             FishingCollectible fish = targetFish;
             ReleasePause();
-            if (FishingPokiService.InputBlocked)
+            if (FishingGameplayPause.IsPaused || Time.timeScale <= 0f)
             {
                 pause = FishingGameplayPause.Pause();
                 return false;

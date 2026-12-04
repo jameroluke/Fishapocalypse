@@ -213,7 +213,6 @@ namespace Fishapocalypse.Fishing
             if (!CanActivate) return;
             var map = MapAt(selectedIndex);
             if (map == null || !runController.IsMapUnlocked(map) || !runController.TrySelectMap(map)) return;
-            // A Poki break can defer this request. Keep the modal up until the run actually leaves setup.
             runController.TryCast();
         }
 

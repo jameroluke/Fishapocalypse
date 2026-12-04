@@ -1,6 +1,5 @@
 using TMPro;
 using System;
-using Fishapocalypse.Platform;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -22,28 +21,8 @@ namespace Fishapocalypse.Fishing
         private FishingEconomyProduct anchorProduct;
         private FishingEconomyProduct purchaseProduct;
         private Action<FishingPurchaseResult> purchaseCompleted;
-        private string visibleProductId;
 
         public string ProductId => productId;
-
-        private void LateUpdate()
-        {
-            TrackVisibility();
-        }
-
-        private void OnDisable()
-        {
-            visibleProductId = null;
-        }
-
-        private void TrackVisibility()
-        {
-            string shownProduct = purchaseProduct != null && FishingPokiTelemetry.IsVisible(purchaseButton)
-                ? purchaseProduct.ProductId : null;
-            if (shownProduct == visibleProductId) return;
-            visibleProductId = shownProduct;
-            if (shownProduct != null) FishingPokiService.Measure("shop-item", shownProduct, "visible");
-        }
 
         private void OnDestroy()
         {
@@ -178,9 +157,6 @@ namespace Fishapocalypse.Fishing
         {
             if (economy == null || purchaseProduct == null) return;
             string targetProductId = purchaseProduct.ProductId;
-            TrackVisibility();
-            if (visibleProductId == targetProductId && purchaseButton.IsInteractable())
-                FishingPokiService.Measure("shop-item", targetProductId, "interact");
             FishingPurchaseResult result = economy.TryPurchase(targetProductId);
             purchaseCompleted?.Invoke(result);
             Refresh();

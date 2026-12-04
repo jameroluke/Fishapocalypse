@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Fishapocalypse.Platform;
 using UnityEngine;
 
 namespace Fishapocalypse.Fishing
@@ -19,8 +18,6 @@ namespace Fishapocalypse.Fishing
         [SerializeField, Min(0f)] private float horizontalViewportPadding = 0.5f;
 
         private bool isPrepared;
-        private bool telemetryRunActive;
-        private string telemetryStage;
         private float surfaceY;
         private int nextSourceOrdinal;
         private int resultsPresenterCount;
@@ -92,7 +89,8 @@ namespace Fishapocalypse.Fishing
         public Vector2 HookPosition => hookMotor == null ? Vector2.zero : hookMotor.Body.position;
         public float CurrentDepth => hookMotor == null ? 0f : Mathf.Clamp(surfaceY - hookMotor.Body.position.y, 0f, EffectiveMaxLineDepth);
         public float SurfaceY => surfaceY;
-        public bool CanCast => isPrepared && Phase == FishingPhase.PreDive && !FishingPokiService.InputBlocked;
+        public bool CanCast => isPrepared && Phase == FishingPhase.PreDive &&
+            !FishingGameplayPause.IsPaused && Time.timeScale > 0f;
 
         private void Awake()
         {
@@ -108,11 +106,6 @@ namespace Fishapocalypse.Fishing
         private void OnDisable()
         {
             if (economyController != null) economyController.OwnershipChanged -= OnEconomyOwnershipChanged;
-        }
-
-        private void OnDestroy()
-        {
-            FinishTelemetryRun(false);
         }
 
 
@@ -138,7 +131,7 @@ private void Start()
 private void Update()
         {
             RefreshHorizontalLimitForViewport();
-            if (FishingPokiService.InputBlocked) return;
+            if (FishingGameplayPause.IsPaused || Time.timeScale <= 0f) return;
 
             if (Phase == FishingPhase.Descending)
             {
@@ -153,7 +146,6 @@ private void Update()
             if (Phase == FishingPhase.Reeling && hookMotor.HasReachedReelTarget)
             {
                 hookMotor.CompleteReel();
-                FinishTelemetryStage(true);
                 Phase = FishingPhase.SurfaceLaunch;
                 PhaseChanged?.Invoke(Phase);
                 SurfaceLaunchRequested?.Invoke();
@@ -186,7 +178,6 @@ private void Update()
                 throw new InvalidOperationException(error);
             }
             if (!config.ContainsMap(ActiveMap)) ActiveMap = config.Maps.Count > 0 ? config.Maps[0] : null;
-            FinishTelemetryRun(false);
             if (runLedger != null && runLedger.IsMutable) runLedger.Abandon();
             surfaceY = surfaceAnchor.position.y;
             for (int i = 0; i < caughtItems.Count; i++)
@@ -256,22 +247,18 @@ private void Update()
         public bool TryCast()
         {
             if (!CanCast || (config.Maps.Count > 0 && !IsMapUnlocked(ActiveMap))) return false;
-            if (FishingPokiService.TryDeferCast(this)) return false;
 
             CaptureRuntimeStats();
             RuntimeStatsChanged?.Invoke();
             Phase = FishingPhase.Descending;
             hookMotor.BeginDescent(config.LineSpeed, config.HorizontalSpeed, surfaceY - EffectiveMaxLineDepth);
-            telemetryRunActive = true;
-            FishingPokiService.Measure("run", "fishing", "start");
-            StartTelemetryStage("descent");
             PhaseChanged?.Invoke(Phase);
             return true;
         }
 
         public bool SetSteering(float input)
         {
-            if (FishingPokiService.InputBlocked || Phase != FishingPhase.Descending)
+            if (FishingGameplayPause.IsPaused || Time.timeScale <= 0f || Phase != FishingPhase.Descending)
             {
                 hookMotor?.SetSteering(0f);
                 return false;
@@ -316,7 +303,6 @@ private void Update()
             if (Phase != FishingPhase.SurfaceLaunch) return false;
 
             Phase = FishingPhase.AirborneShootout;
-            StartTelemetryStage("shootout");
             PhaseChanged?.Invoke(Phase);
             return true;
         }
@@ -371,10 +357,6 @@ private void Update()
             if (finalizedSummary == null)
             {
                 finalizedSummary = runLedger.FinalizeRun(ActiveMap?.Id, ReachedMapBottom);
-                FinishTelemetryRun(true);
-                FishingPokiService.Measure("run-outcome", "catch", FishingPokiTelemetry.CountBucket(CatchCount));
-                FishingPokiService.Measure("run-outcome", "hazards", FishingPokiTelemetry.CountBucket(SoftHazardCount));
-                FishingPokiService.Measure("run-outcome", "payout", FishingPokiTelemetry.CurrencyBucket(finalizedSummary.FinalBalance));
                 Phase = FishingPhase.Results;
                 if (!TrySaveMapCompletion(out string error))
                     Debug.LogWarning($"Map progress was not saved: {error}", this);
@@ -403,39 +385,12 @@ private void Update()
             if (Phase != FishingPhase.Descending) return false;
 
             ReelReason = reason;
-            FinishTelemetryStage(reason != FishingReelReason.HardObstacle);
-            FishingPokiService.Measure("run-outcome", "reel-reason",
-                reason == FishingReelReason.HardObstacle ? "obstacle"
-                : reason == FishingReelReason.HookCapacityReached ? "capacity" : "max-depth");
-            StartTelemetryStage("reeling");
             hookMotor.BeginReel(config.ReelSpeed, new Vector2(surfaceAnchor.position.x, surfaceY), config.ReelCenterDuration);
             for (int i = 0; i < caughtItems.Count; i++) caughtItems[i]?.BeginReelPresentation();
             Phase = FishingPhase.Reeling;
             PhaseChanged?.Invoke(Phase);
             ReelRequested?.Invoke(reason);
             return true;
-        }
-
-        private void StartTelemetryStage(string stage)
-        {
-            telemetryStage = stage;
-            FishingPokiService.Measure("stage", stage, "start");
-        }
-
-        private void FinishTelemetryStage(bool completed)
-        {
-            if (telemetryStage == null) return;
-            string stage = telemetryStage;
-            telemetryStage = null;
-            FishingPokiService.Measure("stage", stage, completed ? "complete" : "fail");
-        }
-
-        private void FinishTelemetryRun(bool completed)
-        {
-            if (!telemetryRunActive) return;
-            telemetryRunActive = false;
-            FinishTelemetryStage(completed);
-            FishingPokiService.Measure("run", "fishing", completed ? "complete" : "fail");
         }
 
 private void RefreshHorizontalLimitForViewport(bool force = false)
