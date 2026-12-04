@@ -84,7 +84,7 @@ namespace Fishapocalypse.Fishing
 
         private void OnCastPerformed(InputAction.CallbackContext context)
         {
-            runController.TryCast();
+            runController.RequestCast();
         }
     }
 }

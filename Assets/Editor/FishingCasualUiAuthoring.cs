@@ -19,8 +19,10 @@ namespace Fishapocalypse.Fishing.Editor
             Canvas canvas = UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).First(c => c.name == "Canvas");
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(Root + "Fonts/LilitaOne-Regular SDF.asset");
             if (font == null) throw new InvalidOperationException("GUI Pro-CasualGame font is missing.");
+            var mapSelection = canvas.GetComponentInChildren<FishingMapSelection>(true);
             foreach (var text in canvas.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
+                if (mapSelection != null && text.transform.IsChildOf(mapSelection.transform)) continue;
                 text.font = font;
                 text.raycastTarget = false;
                 text.fontSize = Mathf.Max(22, text.fontSize);
@@ -35,10 +37,12 @@ namespace Fishapocalypse.Fishing.Editor
                 safe.SetParent(canvas.transform, false);
                 Stretch((RectTransform)safe);
                 foreach (Transform child in canvas.transform.Cast<Transform>()
-                    .Where(t => t != safe && t.name != "Harbor Shop Overlay").ToArray()) child.SetParent(safe, false);
+                    .Where(t => t != safe && t.name != "Harbor Shop Overlay" &&
+                        (mapSelection == null || t != mapSelection.transform)).ToArray()) child.SetParent(safe, false);
             }
             foreach (Image img in canvas.GetComponentsInChildren<Image>(true))
             {
+                if (mapSelection != null && img.transform.IsChildOf(mapSelection.transform)) continue;
                 if (img.GetComponentInParent<FishingTitleLogo>() != null) continue;
                 if (img.name == "Harbor Shop Overlay" || img.transform.parent?.name == "Tier Stars") continue;
                 if (img.GetComponent<Button>() != null)
@@ -85,9 +89,13 @@ namespace Fishapocalypse.Fishing.Editor
             Skin(cast.GetComponent<Image>(), "Button/Button01_195_Green.png");
             cast.GetComponentInChildren<TextMeshProUGUI>().fontSize = 38;
             cast.GetComponentInChildren<TextMeshProUGUI>().color = Color.white;
-            var instruction = safe.Find("Cast Prompt/Instruction").GetComponent<TextMeshProUGUI>();
-            instruction.text = "TAP TO CAST";
-            instruction.rectTransform.anchoredPosition = new Vector2(0, 20);
+            // The map authoring menu owns the chooser CTA and its copy once installed.
+            if (mapSelection == null)
+            {
+                var instruction = safe.Find("Cast Prompt/Instruction").GetComponent<TextMeshProUGUI>();
+                instruction.text = "TAP TO CAST";
+                instruction.rectTransform.anchoredPosition = new Vector2(0, 20);
+            }
             foreach (var button in safe.Find("Weapon Selection").GetComponentsInChildren<Button>(true))
             {
                 ((RectTransform)button.transform).sizeDelta = new Vector2(218, 88);

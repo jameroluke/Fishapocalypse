@@ -6,7 +6,7 @@ using UnityEngine.Pool;
 namespace Fishapocalypse.Fishing
 {
     [DisallowMultipleComponent]
-    public sealed class FishingEncounterSpawner : MonoBehaviour
+    public sealed partial class FishingEncounterSpawner : MonoBehaviour
     {
         private enum EncounterCategory
         {
@@ -20,6 +20,7 @@ namespace Fishapocalypse.Fishing
             public GameObject Prefab;
             public EncounterCategory Category;
             public ObjectPool<GameObject> Pool;
+            public ObstacleShape Shape;
         }
 
         private sealed class PooledEncounter
@@ -33,6 +34,7 @@ namespace Fishapocalypse.Fishing
             public Vector3 AuthoredLocalScale;
             public float Depth;
             public bool IsCheckedOut;
+            public MapObstacle Placement;
         }
 
         private const float MinimumSpacing = 0.01f;
@@ -90,6 +92,7 @@ namespace Fishapocalypse.Fishing
             new Dictionary<GameObject, PooledEncounter>();
 
         private System.Random random;
+        private string preparedRunId;
         private bool isInitialized;
         private bool cleanupPending;
         private int zeroSeedRunSequence;
@@ -112,6 +115,9 @@ namespace Fishapocalypse.Fishing
         private void OnEnable()
         {
             SubscribeToRunController();
+            if (!isInitialized || runController == null) return;
+            if (preparedRunId != runController.CurrentRunId) ResetForRun();
+            if (runController.Phase == FishingPhase.Descending) OnPhaseChanged(FishingPhase.Descending);
         }
 
         private void Start()
@@ -129,28 +135,20 @@ namespace Fishapocalypse.Fishing
                 return;
             }
 
-            ResetForRun();
             if (runController.Phase == FishingPhase.Descending)
             {
-                GenerateThroughDepth(
-                    Mathf.Min(
-                        runController.CurrentDepth + lookAheadDistance,
-                        runController.EffectiveMaxLineDepth),
-                    runController.CurrentDepth);
+                OnPhaseChanged(FishingPhase.Descending);
             }
         }
 
         private void Update()
         {
-            if (!isInitialized || runController == null || runController.Phase != FishingPhase.Descending)
+            if (!isInitialized || runController == null) return;
+            if (runController.Phase == FishingPhase.Descending ||
+                (castMap != null && runController.Phase == FishingPhase.Reeling))
             {
-                return;
+                StreamEncounters();
             }
-
-            RecyclePassedEncounters(runController.CurrentDepth);
-            GenerateThroughDepth(
-                Mathf.Min(runController.CurrentDepth + lookAheadDistance, runController.EffectiveMaxLineDepth),
-                runController.CurrentDepth);
         }
 
         private void LateUpdate()
@@ -203,17 +201,9 @@ namespace Fishapocalypse.Fishing
             TryInitialize();
             SubscribeToRunController();
 
-            if (isInitialized)
+            if (isInitialized && runController.Phase == FishingPhase.Descending)
             {
-                ResetForRun();
-                if (runController.Phase == FishingPhase.Descending)
-                {
-                    GenerateThroughDepth(
-                        Mathf.Min(
-                            runController.CurrentDepth + lookAheadDistance,
-                            runController.EffectiveMaxLineDepth),
-                        runController.CurrentDepth);
-                }
+                OnPhaseChanged(FishingPhase.Descending);
             }
         }
 
@@ -287,7 +277,8 @@ namespace Fishapocalypse.Fishing
                 PrefabPool prefabPool = new PrefabPool
                 {
                     Prefab = component.gameObject,
-                    Category = category
+                    Category = category,
+                    Shape = category == EncounterCategory.Fish ? null : ObstacleShape.Read(component.transform)
                 };
                 prefabPool.Pool = new ObjectPool<GameObject>(
                     () => CreateEncounter(prefabPool),
@@ -352,6 +343,11 @@ namespace Fishapocalypse.Fishing
             instanceTransform.localRotation = encounter.AuthoredLocalRotation;
             instanceTransform.localScale = encounter.AuthoredLocalScale;
             encounter.IsCheckedOut = false;
+            if (encounter.Placement != null)
+            {
+                encounter.Placement.Instance = null;
+                encounter.Placement = null;
+            }
             encounter.Depth = 0f;
             encounter.FishMovement?.StopMovement();
         }
@@ -390,14 +386,24 @@ namespace Fishapocalypse.Fishing
 
         private void ResetForRun()
         {
-            ReleaseAllResetEncounters();
+            ReleaseUncaughtEncounters();
+            preparedRunId = runController.CurrentRunId;
+            mapObstacles.Clear();
+            castMap = null;
+            random = null;
             cleanupPending = false;
-            surfaceY = runController.HookPosition.y + runController.CurrentDepth;
             nextSpawnDepth = initialSpawnDepth;
             SpawnedEncounterCount = 0;
             GeneratedThroughDepth = 0f;
             IsGenerationComplete = nextSpawnDepth > runController.EffectiveMaxLineDepth;
+        }
 
+        private void BeginCast()
+        {
+            if (random != null) return; // A cast can precede this component's Start.
+            surfaceY = runController.SurfaceY;
+            castMap = runController.ActiveMap;
+            IsGenerationComplete = nextSpawnDepth > runController.EffectiveMaxLineDepth;
             int seed = randomSeed;
             if (seed == 0)
             {
@@ -406,23 +412,34 @@ namespace Fishapocalypse.Fishing
             }
 
             random = new System.Random(seed);
+            if (castMap != null)
+            {
+                // Layout retries must not alter the existing fish row/species rolls.
+                PlanMapObstacles(new System.Random(seed ^ 0x4D4150));
+            }
         }
 
-        private void GenerateThroughDepth(float targetDepth, float currentDepth)
+        private void StreamEncounters()
         {
-            if (IsGenerationComplete || random == null)
-            {
-                return;
-            }
+            bool descending = runController.Phase == FishingPhase.Descending;
+            DepthWindow window = GetDepthWindow(descending);
+            RecycleOutsideWindow(window, descending);
+            if (castMap != null) StreamMapObstacles(window);
+            if (descending) GenerateThroughDepth(window);
+        }
 
+        private void GenerateThroughDepth(DepthWindow window)
+        {
+            if (IsGenerationComplete || random == null) return;
             float maxDepth = runController.EffectiveMaxLineDepth;
-            float boundedTarget = Mathf.Clamp(targetDepth, 0f, maxDepth);
-            float recycleThreshold = currentDepth - recycleBehindDistance;
+            // Fish still enter play at their original hook-relative depths. Letting a
+            // detached camera advance this one-way cursor would permanently skip fish rows.
+            float boundedTarget = Mathf.Clamp(window.HookMaximum, 0f, maxDepth);
 
             while (nextSpawnDepth <= boundedTarget + DepthEpsilon &&
                    nextSpawnDepth <= maxDepth + DepthEpsilon)
             {
-                if (nextSpawnDepth < recycleThreshold)
+                if (nextSpawnDepth < window.HookMinimum)
                 {
                     ConsumeSkippedRowRandomization();
                 }
@@ -457,14 +474,18 @@ namespace Fishapocalypse.Fishing
                 mirrorFish &&
                 random.NextDouble() < fishMirrorProbability;
 
-            // Keep the opening clear on every run, including look-ahead generation.
-            // Consume the row's random choices before skipping it, as for recycled rows.
-            if (category != EncounterCategory.Fish && depth < obstacleStartDistance)
-            {
+            // Maps replace only obstacle rows. Roll the entire legacy row first so fish
+            // probability, spacing, species selection and movement keep their own stream.
+            if (category != EncounterCategory.Fish && (castMap != null || depth < obstacleStartDistance))
                 return;
-            }
 
-            GameObject instance = selectedPool.Pool.Get();
+            SpawnEncounter(selectedPool, depth, x, rotationOffset, shouldMirror);
+        }
+
+        private void SpawnEncounter(PrefabPool pool, float depth, float x, float rotationOffset,
+            bool shouldMirror = false, MapObstacle placement = null)
+        {
+            GameObject instance = pool.Pool.Get();
             PooledEncounter encounter = encountersByObject[instance];
             Transform instanceTransform = instance.transform;
             instanceTransform.position = new Vector3(x, surfaceY - depth, instanceTransform.position.z);
@@ -480,14 +501,22 @@ namespace Fishapocalypse.Fishing
             }
 
             instanceTransform.localScale = scale;
-            encounter.FishMovement?.BeginMovement(
-                -horizontalRange,
-                horizontalRange,
-                shouldMirror ? -1f : 1f);
+            if (encounter.FishMovement != null)
+            {
+                float horizontalRange = Mathf.Max(0f, runController.CurrentHorizontalLimit - horizontalPadding);
+                encounter.FishMovement.BeginMovement(-horizontalRange, horizontalRange, shouldMirror ? -1f : 1f);
+            }
+            encounter.Collectible?.InitializeSpawnHealth(castMap != null ? castMap.FishHealthMultiplier : 1f);
             encounter.Depth = depth;
+            encounter.Placement = placement;
+            if (placement == null || !placement.EverSpawned) SpawnedEncounterCount++;
+            if (placement != null)
+            {
+                placement.Instance = encounter;
+                placement.EverSpawned = true;
+            }
             activeEncounters.Add(encounter);
             instance.SetActive(true);
-            SpawnedEncounterCount++;
         }
 
         private void ConsumeSkippedRowRandomization()
@@ -616,9 +645,8 @@ namespace Fishapocalypse.Fishing
             return minimum + (float)random.NextDouble() * (maximum - minimum);
         }
 
-        private void RecyclePassedEncounters(float currentDepth)
+        private void RecycleOutsideWindow(DepthWindow window, bool descending)
         {
-            float recycleThreshold = currentDepth - recycleBehindDistance;
             for (int i = activeEncounters.Count - 1; i >= 0; i--)
             {
                 PooledEncounter encounter = activeEncounters[i];
@@ -628,30 +656,21 @@ namespace Fishapocalypse.Fishing
                     continue;
                 }
 
-                if (encounter.Depth < recycleThreshold && !IsCaught(encounter))
+                MapObstacle placement = encounter.Placement;
+                if (IsCaught(encounter))
                 {
-                    ReleaseEncounterAt(i);
+                    if (placement != null) placement.Consumed = true;
+                    continue; // The run controller owns this checkout through the shootout.
                 }
+
+                // Fish and legacy weighted rows keep their original hook-relative lifetime.
+                bool keep = placement == null ? descending && encounter.Depth >= window.HookMinimum :
+                    window.Contains(encounter.Depth, placement.VerticalExtent);
+                if (!keep) ReleaseEncounterAt(i);
             }
         }
 
         private void ReleaseUncaughtEncounters()
-        {
-            for (int i = activeEncounters.Count - 1; i >= 0; i--)
-            {
-                PooledEncounter encounter = activeEncounters[i];
-                if (!IsEncounterAlive(encounter))
-                {
-                    activeEncounters.RemoveAt(i);
-                }
-                else if (!IsCaught(encounter))
-                {
-                    ReleaseEncounterAt(i);
-                }
-            }
-        }
-
-        private void ReleaseAllResetEncounters()
         {
             for (int i = activeEncounters.Count - 1; i >= 0; i--)
             {
@@ -691,19 +710,21 @@ namespace Fishapocalypse.Fishing
 
         private void OnPhaseChanged(FishingPhase phase)
         {
+            if (!TryInitialize()) return;
             switch (phase)
             {
                 case FishingPhase.PreDive:
                     ResetForRun();
                     break;
                 case FishingPhase.Descending:
-                    GenerateThroughDepth(
-                        Mathf.Min(
-                            runController.CurrentDepth + lookAheadDistance,
-                            runController.EffectiveMaxLineDepth),
-                        runController.CurrentDepth);
+                    BeginCast();
+                    StreamEncounters();
                     break;
                 case FishingPhase.Reeling:
+                    // On a map the same obstacle records continue streaming on the way up.
+                    cleanupPending = castMap == null;
+                    break;
+                case FishingPhase.SurfaceLaunch:
                     cleanupPending = true;
                     break;
             }
@@ -732,6 +753,11 @@ namespace Fishapocalypse.Fishing
         {
             initialSpawnDepth = Mathf.Max(0f, initialSpawnDepth);
             obstacleStartDistance = Mathf.Max(0f, obstacleStartDistance);
+            obstacleEndDistance = Mathf.Max(0f, obstacleEndDistance);
+            routePadding = Mathf.Max(0f, routePadding);
+            routeSwing = Mathf.Clamp01(routeSwing);
+            routeSteeringFraction = Mathf.Clamp01(routeSteeringFraction);
+            placementAttempts = Mathf.Clamp(placementAttempts, 1, 32);
             minimumVerticalSpacing = Mathf.Max(MinimumSpacing, minimumVerticalSpacing);
             maximumVerticalSpacing = Mathf.Max(MinimumSpacing, maximumVerticalSpacing);
             OrderRange(ref minimumVerticalSpacing, ref maximumVerticalSpacing);
@@ -796,6 +822,8 @@ namespace Fishapocalypse.Fishing
             }
 
             activeEncounters.Clear();
+            mapObstacles.Clear();
+            castMap = null;
             encountersByObject.Clear();
             fishPools.Clear();
             softHazardPools.Clear();

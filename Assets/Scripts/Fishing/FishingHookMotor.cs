@@ -9,6 +9,7 @@ namespace Fishapocalypse.Fishing
 
         private Rigidbody2D hookBody;
         private float descentSpeed;
+        private float descentFloorY;
         private float reelSpeed;
         private float reelTargetY;
         private float reelTargetX;
@@ -33,6 +34,33 @@ namespace Fishapocalypse.Fishing
         public float Steering => steering;
         public Transform HookVisual => hookVisual;
 
+        // Measured at cast time, before any catches are attached. Include offsets from the steering pivot.
+        public float CollisionRadius
+        {
+            get
+            {
+                float radius = 0f;
+                foreach (Collider2D collider in GetComponentsInChildren<Collider2D>())
+                {
+                    if (!collider.enabled || collider.attachedRigidbody != Body) continue;
+                    if (collider is CircleCollider2D circle)
+                    {
+                        Vector2 center = circle.transform.TransformPoint(circle.offset);
+                        Vector3 scale = circle.transform.lossyScale;
+                        radius = Mathf.Max(radius, Vector2.Distance(center, transform.position) +
+                            circle.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y)));
+                    }
+                    else
+                    {
+                        Bounds bounds = collider.bounds;
+                        radius = Mathf.Max(radius, Vector2.Distance(bounds.center, transform.position) +
+                            ((Vector2)bounds.extents).magnitude);
+                    }
+                }
+                return radius;
+            }
+        }
+
         private void Awake()
         {
             ConfigureBody();
@@ -46,6 +74,7 @@ namespace Fishapocalypse.Fishing
                 Vector2 movement = new Vector2(steering * horizontalSpeed, -descentSpeed) * Time.fixedDeltaTime;
                 Vector2 nextPosition = Body.position + movement;
                 nextPosition.x = Mathf.Clamp(nextPosition.x, -horizontalLimit, horizontalLimit);
+                nextPosition.y = Mathf.Max(descentFloorY, nextPosition.y);
                 Body.MovePosition(nextPosition);
                 return;
             }
@@ -80,8 +109,9 @@ namespace Fishapocalypse.Fishing
             ResetHookVisual();
         }
 
-        public void BeginDescent(float speed, float lateralSpeed)
+        public void BeginDescent(float speed, float lateralSpeed, float floorY = float.NegativeInfinity)
         {
+            descentFloorY = floorY;
             descentSpeed = Mathf.Max(0.01f, speed);
             horizontalSpeed = Mathf.Max(0f, lateralSpeed);
             steering = 0f;

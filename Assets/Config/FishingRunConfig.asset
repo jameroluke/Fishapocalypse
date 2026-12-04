@@ -30,8 +30,57 @@ MonoBehaviour:
   reelHangOffset: {x: 0.42, y: -0.65}
   reelHangRowStep: {x: 0.06, y: -0.3}
   caughtItemScale: 0.7
+  caughtItemDepthSpacing: 0.01
   reelSpringStrength: 45
   reelDamping: 8
   reelSwayAmplitude: 0.1
   reelSwayFrequency: 4
   reelMaximumTilt: 20
+  maps:
+  - id: level_01
+    displayName: Shallow Waters
+    difficulty: Easy
+    difficultyColor: {r: 0.43137255, g: 0.90588236, b: 0.1764706, a: 1}
+    maxDepthMeters: 100
+    fishHealthMultiplier: 1
+    obstaclesPer100Meters: 8
+    underwaterTint: {r: 0.11764706, g: 0.7294118, b: 0.93333334, a: 0.5568628}
+    obstaclePrefabs:
+    - {fileID: 4575219402295796375, guid: f2ffee382232aeb42a79c3cbcf659893, type: 3}
+    - {fileID: 6829228396566137825, guid: daa3ffb0de942d44ebb40d4ffa950901, type: 3}
+    - {fileID: 5141559996773133651, guid: ff3e2dc23611b6b42a5cbb6a1cea964b, type: 3}
+    - {fileID: 6361511257614087835, guid: 6f740e8dc494bbd4f9e8df8abfe85c8a, type: 3}
+    requiredCompletedMapId: 
+  - id: level_02
+    displayName: Deep Reef
+    difficulty: Medium
+    difficultyColor: {r: 0.99607843, g: 0.7254902, b: 0.14901961, a: 1}
+    maxDepthMeters: 200
+    fishHealthMultiplier: 1.5
+    obstaclesPer100Meters: 12
+    underwaterTint: {r: 0.019607844, g: 0.39215687, b: 0.54901963, a: 0.5254902}
+    obstaclePrefabs:
+    - {fileID: 4575219402295796375, guid: f2ffee382232aeb42a79c3cbcf659893, type: 3}
+    - {fileID: 6829228396566137825, guid: daa3ffb0de942d44ebb40d4ffa950901, type: 3}
+    - {fileID: 5141559996773133651, guid: ff3e2dc23611b6b42a5cbb6a1cea964b, type: 3}
+    - {fileID: 6361511257614087835, guid: 6f740e8dc494bbd4f9e8df8abfe85c8a, type: 3}
+    - {fileID: 3352539572609336176, guid: b7c11b2d927819744a2e579c001aadfe, type: 3}
+    - {fileID: 6124524515699016263, guid: 8be60e0a90f7d4a4ea4820b02db372e9, type: 3}
+    requiredCompletedMapId: level_01
+  - id: level_03
+    displayName: Abyssal Trench
+    difficulty: Hard
+    difficultyColor: {r: 0.7921569, g: 0.1882353, b: 0.21568628, a: 1}
+    maxDepthMeters: 300
+    fishHealthMultiplier: 2
+    obstaclesPer100Meters: 16
+    underwaterTint: {r: 0.043137256, g: 0.12156863, b: 0.33333334, a: 0.6901961}
+    obstaclePrefabs:
+    - {fileID: 4575219402295796375, guid: f2ffee382232aeb42a79c3cbcf659893, type: 3}
+    - {fileID: 6829228396566137825, guid: daa3ffb0de942d44ebb40d4ffa950901, type: 3}
+    - {fileID: 5141559996773133651, guid: ff3e2dc23611b6b42a5cbb6a1cea964b, type: 3}
+    - {fileID: 6361511257614087835, guid: 6f740e8dc494bbd4f9e8df8abfe85c8a, type: 3}
+    - {fileID: 3352539572609336176, guid: b7c11b2d927819744a2e579c001aadfe, type: 3}
+    - {fileID: 6124524515699016263, guid: 8be60e0a90f7d4a4ea4820b02db372e9, type: 3}
+    - {fileID: 2026104502133908407, guid: 7bc01c7d5b8deca4086b0793c03d12fc, type: 3}
+    requiredCompletedMapId: level_02

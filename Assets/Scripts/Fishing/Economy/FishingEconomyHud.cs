@@ -170,9 +170,30 @@ namespace Fishapocalypse.Fishing
             settled = false;
             if (resultsPanel != null) resultsPanel.SetActive(true);
             if (shopPanel != null) shopPanel.SetActive(false);
-            if (resultsStatusLabel != null) resultsStatusLabel.text = "Review payout, then settle to your wallet.";
+            if (resultsStatusLabel != null)
+            {
+                if (string.IsNullOrEmpty(summary.MapId))
+                    resultsStatusLabel.text = "Review payout, then settle to your wallet.";
+                else if (!summary.ReachedMapBottom)
+                    resultsStatusLabel.text = $"{runController.ActiveMap.DisplayName}: bottom not reached. Settle your haul to retry.";
+                else if (!runController.IsMapCompleted(runController.ActiveMap))
+                    resultsStatusLabel.text = "Map cleared. Progress not saved yet; settle to retry.";
+                else
+                    resultsStatusLabel.text = $"{runController.ActiveMap.DisplayName} complete. {GetMapProgressMessage()}";
+            }
             RefreshResultsValues();
             RefreshNavigation();
+        }
+
+        private string GetMapProgressMessage()
+        {
+            var maps = runController.Config.Maps;
+            foreach (var map in maps)
+                if (map.RequiredCompletedMapId == runController.ActiveMap.Id && !runController.IsMapCompleted(map))
+                    return $"{map.DisplayName} is open.";
+            foreach (var map in maps)
+                if (!runController.IsMapCompleted(map)) return "Settle your haul to play again.";
+            return $"All {maps.Count} maps cleared.";
         }
 
         private void OnPhaseChanged(FishingPhase phase)
@@ -226,6 +247,14 @@ namespace Fishapocalypse.Fishing
             RefreshNavigation();
             if (resultsStatusLabel != null) resultsStatusLabel.text = "Saving payout...";
 
+            // A results-screen retry must not settle cash while the qualifying map write is still failing.
+            if (runController != null && !runController.TrySaveMapCompletion(out string error))
+            {
+                settlementStarted = false;
+                if (resultsStatusLabel != null) resultsStatusLabel.text = $"Map save failed: {error} Safe to retry.";
+                RefreshNavigation();
+                return;
+            }
             FishingSettlementResult result = economyController.TrySettle(currentSummary, payoutMultiplier);
             if (result.Succeeded)
             {

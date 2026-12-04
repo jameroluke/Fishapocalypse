@@ -14,8 +14,25 @@ namespace Fishapocalypse.Tests.PlayMode
 {
     public sealed class FishingEncounterSpawnerScenePlayModeTests
     {
+#if UNITY_EDITOR
+        [SetUp]
+        public void UseAFreshSceneWallet() => FishingEconomyController.EditorSaveStoreOverride = new FishingTestSaveStore();
+
+        [TearDown]
+        public void ReleaseSceneWallet() => FishingEconomyController.EditorSaveStoreOverride = null;
+#endif
+        [UnityTearDown]
+        public IEnumerator UnloadGameplayAndItsInputListeners()
+        {
+            var game = SceneManager.GetSceneByName("GameScene");
+            if (!game.IsValid() || !game.isLoaded) yield break;
+            // Isolated fixtures must not share this scene's camera, tutorial pause or EventSystem.
+            SceneManager.SetActiveScene(SceneManager.CreateScene("After fishing scene test"));
+            yield return SceneManager.UnloadSceneAsync(game);
+        }
+
         [UnityTest]
-        public IEnumerator GameSceneCastButtonStartsDescentAndUpdatesHud()
+        public IEnumerator GameSceneMapSelectionBackAndPlayUseRealButtonsAndUpdateHud()
         {
             AsyncOperation load = SceneManager.LoadSceneAsync("GameScene", LoadSceneMode.Single);
             while (!load.isDone) yield return null;
@@ -44,29 +61,49 @@ namespace Fishapocalypse.Tests.PlayMode
                 Assert.That(intro.alpha, Is.EqualTo(1f));
                 Assert.That(status.text, Does.Contain("READY"));
 
-                EventSystem eventSystem = EventSystem.current;
-                Assert.That(eventSystem, Is.Not.Null);
-                RectTransform rect = (RectTransform)button.transform;
-                Canvas canvas = button.GetComponentInParent<Canvas>();
-                Camera eventCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay
-                    ? null : canvas.worldCamera;
-                var pointer = new PointerEventData(eventSystem)
+                var selector = hud.GetComponentInChildren<FishingMapSelection>(true);
+                Assert.That(selector, Is.Not.Null);
+                var chart = selector.transform.Find("Screen/Safe Area/Chart");
+                var cards = chart.Find("Maps");
+                var back = chart.Find("Back").GetComponent<Button>();
+                var play = chart.Find("Footer/Play").GetComponent<Button>();
+                string runId = controller.CurrentRunId;
+                Click(button);
+                Assert.That(selector.IsOpen, Is.True);
+                Assert.That(controller.Phase, Is.EqualTo(FishingPhase.PreDive));
+                Assert.That(button.IsInteractable(), Is.False, "Setup controls must not receive input under the modal.");
+                yield return null;
+                Assert.That(cards.childCount, Is.EqualTo(3));
+                for (int i = 0; i < cards.childCount; i++)
                 {
-                    button = PointerEventData.InputButton.Left,
-                    position = RectTransformUtility.WorldToScreenPoint(
-                        eventCamera, rect.TransformPoint(rect.rect.center))
-                };
-                var hits = new List<RaycastResult>();
-                eventSystem.RaycastAll(pointer, hits);
-                Assert.That(hits, Is.Not.Empty, "The Cast button must receive UI raycasts.");
-                Assert.That(hits[0].gameObject.GetComponentInParent<Button>(), Is.EqualTo(button),
-                    $"The Cast button is covered by {hits[0].gameObject.name}.");
-
+                    var card = cards.GetChild(i);
+                    var map = controller.Config.Maps[i];
+#if UNITY_EDITOR
+                    Assert.That(controller.IsMapUnlocked(map), Is.EqualTo(i == 0), "Only the first map is open in a new profile.");
+                    Assert.That(controller.IsMapCompleted(map), Is.False);
+#endif
+                    Assert.That(card.Find("Map Name").GetComponent<TextMeshProUGUI>().text, Is.EqualTo(map.DisplayName));
+                    Assert.That(card.GetComponent<Button>().IsInteractable(), Is.EqualTo(controller.IsMapUnlocked(map)));
+                    Assert.That(card.Find("Obstacles/Value").GetComponent<TextMeshProUGUI>().text, Is.EqualTo(map.ObstacleTarget.ToString()));
+                    if (!controller.IsMapUnlocked(map))
+                    {
+                        Click(card.GetComponent<Button>());
+                        Assert.That(card.Find("Selected Glow").gameObject.activeSelf, Is.False);
+                    }
+                }
+                Click(back);
+                Assert.That(selector.IsOpen, Is.False);
+                Assert.That(controller.CurrentRunId, Is.EqualTo(runId), "Browsing must not abandon the run.");
+                yield return null;
+                Click(button);
+                yield return null;
+                Click(cards.GetChild(0).GetComponent<Button>());
                 float initialY = motor.Body.position.y;
-                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerClickHandler);
-
+                Click(play);
+                Assert.That(selector.IsOpen, Is.False);
+                Assert.That(controller.EffectiveMaxLineDepth, Is.EqualTo(100f));
                 Assert.That(controller.Phase, Is.EqualTo(FishingPhase.Descending),
-                    "Clicking the scene button must invoke its runtime cast binding.");
+                    "Only Play on an available map should start the descent.");
                 Assert.That(button.interactable, Is.False);
                 Assert.That(prompt.alpha, Is.Zero);
                 Assert.That(prompt.interactable, Is.False);
@@ -84,6 +121,59 @@ namespace Fishapocalypse.Tests.PlayMode
                 if (motor != null) motor.StopMovement();
                 if (controller != null) controller.enabled = false;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator GamepadCastOpensOnceAndCancelReturnsToSetup()
+        {
+            yield return SceneManager.LoadSceneAsync("GameScene");
+            yield return null;
+            var run = Object.FindFirstObjectByType<FishingRunController>();
+            var selector = Object.FindFirstObjectByType<FishingMapSelection>();
+            var pad = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Gamepad>();
+            var neutral = new UnityEngine.InputSystem.LowLevel.GamepadState();
+            try
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(pad,
+                    neutral.WithButton(UnityEngine.InputSystem.LowLevel.GamepadButton.South));
+                yield return null;
+                yield return null;
+                Assert.That(selector.IsOpen, Is.True);
+                Assert.That(run.Phase, Is.EqualTo(FishingPhase.PreDive), "One Submit must not also start a dive.");
+                Assert.That(EventSystem.current.currentSelectedGameObject.transform.IsChildOf(selector.transform), Is.True);
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(pad, neutral);
+                yield return null;
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(pad,
+                    neutral.WithButton(UnityEngine.InputSystem.LowLevel.GamepadButton.East));
+                yield return null;
+                yield return null;
+                Assert.That(selector.IsOpen, Is.False);
+                Assert.That(run.Phase, Is.EqualTo(FishingPhase.PreDive));
+                Assert.That(EventSystem.current.currentSelectedGameObject.name, Is.EqualTo("Cast Button"));
+            }
+            finally { UnityEngine.InputSystem.InputSystem.RemoveDevice(pad); }
+        }
+
+        private static void Click(Button button)
+        {
+            Canvas.ForceUpdateCanvases();
+            var events = EventSystem.current;
+            Assert.That(events, Is.Not.Null);
+            var rect = (RectTransform)button.transform;
+            Canvas canvas = button.GetComponentInParent<Canvas>();
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var pointer = new PointerEventData(events)
+            {
+                button = PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center))
+            };
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(pointer, hits);
+            Assert.That(hits, Is.Not.Empty, $"No raycast hit on {button.name}.");
+            Assert.That(hits[0].gameObject.GetComponentInParent<Button>(), Is.EqualTo(button),
+                $"{button.name} is covered by {hits[0].gameObject.name}.");
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerClickHandler);
         }
 
         [UnityTest]

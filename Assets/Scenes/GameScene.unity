@@ -5507,7 +5507,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: CAST
+  m_text: SELECT MAP
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c1482dbce654844b9ba1c753cbea5d80, type: 2}
   m_sharedMaterial: {fileID: 7374927986402738804, guid: c1482dbce654844b9ba1c753cbea5d80, type: 2}
@@ -6724,7 +6724,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Cast your line. Haul your catch. Survive the shootout.
+  m_text: Equip your gear, then select a map.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c1482dbce654844b9ba1c753cbea5d80, type: 2}
   m_sharedMaterial: {fileID: 7374927986402738804, guid: c1482dbce654844b9ba1c753cbea5d80, type: 2}
@@ -8169,6 +8169,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da36a1fae74ae3c498ee24508422511f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingEncounterSpawner
+  obstacleEndDistance: 5
+  routePadding: 0.35
+  routeSwing: 0.55
+  routeSteeringFraction: 0.65
+  placementAttempts: 12
   runController: {fileID: 1953365928}
   encounterRoot: {fileID: 753071726}
   fishPrefabs:
@@ -9387,6 +9392,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingLoopingBackground
   targetCamera: {fileID: 519420031}
+  runController: {fileID: 1953365928}
   surfaceAnchor: {fileID: 1639214580}
   tileWidth: 12.4
   waterline: 0.795
@@ -13732,6 +13738,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1269903027}
   - component: {fileID: 1269903028}
+  - component: {fileID: 1269903029}
   m_Layer: 0
   m_Name: Safe Area
   m_TagString: Untagged
@@ -13779,6 +13786,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bc5fd99f10a980c418a423705ef526ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Fishapocalypse.Runtime::Fishapocalypse.Fishing.FishingSafeArea
+--- !u!225 &1269903029
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1269903026}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1279043091
 GameObject:
   m_ObjectHideFlags: 0
@@ -16733,6 +16752,7 @@ RectTransform:
   - {fileID: 1269903027}
   - {fileID: 412912141}
   - {fileID: 98636220}
+  - {fileID: 1754572309}
   m_Father: {fileID: 288111858}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -17757,7 +17777,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 
+  m_text: Choose your dive.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c1482dbce654844b9ba1c753cbea5d80, type: 2}
   m_sharedMaterial: {fileID: 7374927986402738804, guid: c1482dbce654844b9ba1c753cbea5d80, type: 2}
@@ -19000,6 +19020,140 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1745698590}
   m_CullTransparentMesh: 1
+--- !u!1001 &1754572308
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1564864542}
+    m_Modifications:
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2740107013648965767, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7126202711665826488, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: uiInput
+      value: 
+      objectReference: {fileID: 797411965}
+    - target: {fileID: 7126202711665826488, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: tutorial
+      value: 
+      objectReference: {fileID: 1564864547}
+    - target: {fileID: 7126202711665826488, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: setupGroup
+      value: 
+      objectReference: {fileID: 1269903029}
+    - target: {fileID: 7126202711665826488, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: setupButton
+      value: 
+      objectReference: {fileID: 1476405309}
+    - target: {fileID: 7126202711665826488, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: shopOverlay
+      value: 
+      objectReference: {fileID: 412912140}
+    - target: {fileID: 7126202711665826488, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: runController
+      value: 
+      objectReference: {fileID: 1953365928}
+    - target: {fileID: 7126202711665826488, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: resultsOverlay
+      value: 
+      objectReference: {fileID: 108607864}
+    - target: {fileID: 8768094239940219916, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+      propertyPath: m_Name
+      value: Map Selection
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+--- !u!224 &1754572309 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 414667609565056429, guid: 0968c3402d455a14cacc0af261b5c1e5, type: 3}
+  m_PrefabInstance: {fileID: 1754572308}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1764802323
 GameObject:
   m_ObjectHideFlags: 0

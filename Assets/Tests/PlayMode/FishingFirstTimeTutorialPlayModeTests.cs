@@ -36,6 +36,20 @@ namespace Fishapocalypse.Tests.PlayMode
         private InputActionAsset inputActions;
         private Keyboard keyboard;
         private Mouse mouse;
+        private InputSettings originalInputSettings;
+
+        private void RouteSyntheticInputToGame()
+        {
+            // In an unattended PlayMode run the editor may own keyboard/pointer focus.
+            // Configure a temporary settings object, never the player's Input System asset.
+            originalInputSettings = InputSystem.settings;
+            var settings = Object.Instantiate(originalInputSettings);
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            InputSystem.settings = settings;
+        }
         private string progressKey;
         private float originalTimeScale;
         private bool originalAudioPause;
@@ -99,6 +113,13 @@ namespace Fishapocalypse.Tests.PlayMode
             if (inputActions != null) Object.Destroy(inputActions);
             if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
             if (mouse != null && mouse.added) InputSystem.RemoveDevice(mouse);
+            if (originalInputSettings != null)
+            {
+                var temporarySettings = InputSystem.settings;
+                InputSystem.settings = originalInputSettings;
+                originalInputSettings = null;
+                Object.Destroy(temporarySettings);
+            }
             Object.Destroy(cameraTexture);
             yield return null;
             foreach (FishingTutorialStep step in Enum.GetValues(typeof(FishingTutorialStep)))
@@ -182,9 +203,11 @@ namespace Fishapocalypse.Tests.PlayMode
         [UnityTest]
         public IEnumerator HeldNewInputSystemSteeringAndPointerCannotDismissReadableInstructions()
         {
+            RouteSyntheticInputToGame();
             keyboard = InputSystem.AddDevice<Keyboard>();
             mouse = InputSystem.AddDevice<Mouse>();
             inputActions = ScriptableObject.CreateInstance<InputActionAsset>();
+            inputActions.devices = new InputDevice[] { keyboard, mouse };
             var map = new InputActionMap("Fishing");
             inputActions.AddActionMap(map);
             InputAction steer = map.AddAction("Steer", InputActionType.Value);
@@ -414,8 +437,10 @@ namespace Fishapocalypse.Tests.PlayMode
         public IEnumerator NewInputSystemPointerPressFiresExactlyOnceThroughTheGuide()
         {
             yield return LaunchFish();
+            RouteSyntheticInputToGame();
             mouse = InputSystem.AddDevice<Mouse>();
             inputActions = ScriptableObject.CreateInstance<InputActionAsset>();
+            inputActions.devices = new InputDevice[] { mouse };
             var map = new InputActionMap("Fishing");
             inputActions.AddActionMap(map);
             map.AddAction("PointerPosition", InputActionType.PassThrough)

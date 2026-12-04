@@ -114,7 +114,7 @@ namespace Fishapocalypse.Fishing
             return FishingRunTransactionResult.Success(transaction);
         }
 
-        public FishingRunSummary FinalizeRun()
+        public FishingRunSummary FinalizeRun(string mapId = null, bool reachedMapBottom = false)
         {
             if (abandoned)
                 throw new InvalidOperationException("An abandoned run cannot be finalized.");
@@ -127,7 +127,9 @@ namespace Fishapocalypse.Fishing
                     hazardPenalties,
                     Math.Max(0, CurrentBalance),
                     PenaltyProtectionActive,
-                    transactions);
+                    transactions,
+                    mapId,
+                    reachedMapBottom);
             }
 
             return finalizedSummary;

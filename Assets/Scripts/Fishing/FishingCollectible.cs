@@ -16,6 +16,7 @@ namespace Fishapocalypse.Fishing
 
         [SerializeField] private string displayName = "Small Fry";
         [SerializeField, Min(0.01f)] private float weight = 0.5f;
+        [Tooltip("Base health of this species before map difficulty is applied.")]
         [SerializeField, Min(1)] private int maxHealth = 1;
         [SerializeField, Min(0)] private int fishReward = 10;
         [SerializeField, Min(0)] private int softHazardCashPenalty = 5;
@@ -31,6 +32,7 @@ namespace Fishapocalypse.Fishing
         private Vector3 reelLocalVelocity;
         private float reelAngularVelocity;
         private float reelPresentationTime;
+        private int spawnMaxHealth;
 
         public FishingCollectibleKind Kind => kind;
         public string ContentId => string.IsNullOrWhiteSpace(contentId) ? displayName : contentId;
@@ -40,7 +42,8 @@ namespace Fishapocalypse.Fishing
         public bool IsCaught { get; private set; }
         public bool IsAirborne { get; private set; }
         public Rigidbody2D AirborneBody => airborneBody;
-        public int MaxHealth => maxHealth;
+        public int BaseMaxHealth => Mathf.Max(1, maxHealth);
+        public int MaxHealth => spawnMaxHealth > 0 ? spawnMaxHealth : BaseMaxHealth;
         public int CurrentHealth { get; private set; }
         public int FishReward => fishReward;
         public int SoftHazardCashPenalty => softHazardCashPenalty;
@@ -50,6 +53,11 @@ namespace Fishapocalypse.Fishing
         public bool IsReelPresentationActive { get; private set; }
         public string RunSourceId { get; private set; } = string.Empty;
 
+        private void Awake()
+        {
+            // An inactive pooled clone may already have been initialized for this cast.
+            ResetCombatState();
+        }
 
         private void LateUpdate()
         {
@@ -89,7 +97,7 @@ namespace Fishapocalypse.Fishing
             kind = collectibleKind;
             displayName = itemName;
             weight = Mathf.Max(0.01f, itemWeight);
-            ResetCombatState();
+            InitializeSpawnHealth(1f);
         }
 
         public void ConfigureCombat(int health, int reward, int hazardPenalty)
@@ -97,6 +105,14 @@ namespace Fishapocalypse.Fishing
             maxHealth = Mathf.Max(1, health);
             fishReward = Mathf.Max(0, reward);
             softHazardCashPenalty = Mathf.Max(0, hazardPenalty);
+            InitializeSpawnHealth(1f);
+        }
+
+        internal void InitializeSpawnHealth(float fishHealthMultiplier)
+        {
+            spawnMaxHealth = kind == FishingCollectibleKind.Fish
+                ? Mathf.Max(1, Mathf.CeilToInt(BaseMaxHealth * fishHealthMultiplier))
+                : BaseMaxHealth;
             ResetCombatState();
         }
 
@@ -310,7 +326,7 @@ namespace Fishapocalypse.Fishing
 
         private void ResetCombatState()
         {
-            CurrentHealth = Mathf.Max(1, maxHealth);
+            CurrentHealth = MaxHealth;
             IsResolved = false;
             IsEliminated = false;
             HasEscaped = false;

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Fishapocalypse.Fishing
@@ -38,6 +40,36 @@ namespace Fishapocalypse.Fishing
         [SerializeField, Min(0f)] private float reelSwayAmplitude = 0.1f;
         [SerializeField, Min(0f)] private float reelSwayFrequency = 4f;
         [SerializeField, Min(0f)] private float reelMaximumTilt = 20f;
+
+        [Header("Dive Maps (in selection order)")]
+        [SerializeField] private FishingMapDefinition[] maps = Array.Empty<FishingMapDefinition>();
+
+        public IReadOnlyList<FishingMapDefinition> Maps => maps;
+        public bool ContainsMap(FishingMapDefinition map) => map != null && Array.IndexOf(maps, map) >= 0;
+
+        public bool TryValidateMaps(out string error)
+        {
+            var previous = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < maps.Length; i++)
+            {
+                FishingMapDefinition map = maps[i];
+                if (map == null || string.IsNullOrWhiteSpace(map.Id) || string.IsNullOrWhiteSpace(map.DisplayName) ||
+                    string.IsNullOrWhiteSpace(map.Difficulty) || map.MaxDepthMeters < 1 || map.ObstaclesPer100Meters < 0 ||
+                    !(map.FishHealthMultiplier > 0f) || float.IsInfinity(map.FishHealthMultiplier))
+                {
+                    error = $"Map entry {i + 1} needs a stable ID, name, difficulty and valid balance values.";
+                    return false;
+                }
+                if ((!string.IsNullOrEmpty(map.RequiredCompletedMapId) && !previous.Contains(map.RequiredCompletedMapId)) ||
+                    !previous.Add(map.Id))
+                {
+                    error = $"Map '{map.Id}' has a duplicate ID or a prerequisite that does not precede it.";
+                    return false;
+                }
+            }
+            error = string.Empty;
+            return true;
+        }
 
         public float MaxLineDepth => maxLineDepth;
         public float LineSpeed => lineSpeed;

@@ -206,11 +206,10 @@ namespace Fishapocalypse.Tests.PlayMode
             controller.TryCast();
             motor.Body.position = new Vector2(0f, -10f);
 
-            // Match normal gameplay: the camera has followed the descending hook before reel-in begins.
-            for (int frame = 0; frame < 8; frame++)
-            {
-                yield return new WaitForEndOfFrame();
-            }
+            // SmoothDamp advances in seconds, not frames. Eight unthrottled frames can be
+            // shorter than one settle interval on a fast editor/test machine.
+            yield return new WaitForSeconds(0.12f);
+            yield return new WaitForEndOfFrame();
 
             Assert.That(camera.WorldToViewportPoint(controller.HookPosition).y,
                 Is.EqualTo(0.65f).Within(0.02f),
@@ -230,7 +229,7 @@ namespace Fishapocalypse.Tests.PlayMode
             float deepCameraY = cameraObject.transform.position.y;
 
             motor.Body.position = new Vector2(0f, -5f);
-            yield return new WaitForEndOfFrame();
+            yield return new WaitForFixedUpdate();
             yield return new WaitForEndOfFrame();
 
             Assert.That(cameraObject.transform.position.y, Is.GreaterThan(deepCameraY));
@@ -298,6 +297,7 @@ namespace Fishapocalypse.Tests.PlayMode
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.orthographic = true;
             camera.orthographicSize = 5f;
+            camera.aspect = 9f / 16f;
             FishingCameraFollow follow = cameraObject.AddComponent<FishingCameraFollow>();
             JsonUtility.FromJsonOverwrite("{\"reelTransitionDuration\":0.35,\"tensionShakeMagnitude\":0.0}", follow);
             Assert.That(controller.TryCast(), Is.True);

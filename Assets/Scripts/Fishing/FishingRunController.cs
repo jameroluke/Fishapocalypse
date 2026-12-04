@@ -39,6 +39,12 @@ namespace Fishapocalypse.Fishing
         public event Action<FishingRunBalanceChangedEvent> RunBalanceChanged;
         public event Action<FishingRunSummary> RunFinalized;
         public event Action RuntimeStatsChanged;
+        public event Action MapSelectionRequested;
+
+        public FishingMapDefinition ActiveMap { get; private set; }
+        public bool ReachedMapBottom { get; private set; }
+        public Camera WorldCamera => worldCamera;
+        public float HookClearanceRadius => hookMotor != null ? hookMotor.CollisionRadius : 0f;
 
         public FishingRunConfig Config => config;
         public FishingEconomyController EconomyController => economyController;
@@ -55,9 +61,11 @@ namespace Fishapocalypse.Fishing
         public FishingRunSummary FinalizedSummary => finalizedSummary;
         public bool PenaltyProtectionActive => runLedger != null && runLedger.PenaltyProtectionActive;
         public bool HasResultsPresenter => resultsPresenterCount > 0;
-        public float EffectiveMaxLineDepth => runtimeStats.MaxLineDepth > 0f
+        public float EquippedLineDepth => runtimeStats.MaxLineDepth > 0f
             ? runtimeStats.MaxLineDepth
             : config != null ? config.MaxLineDepth : 0f;
+        public float EffectiveMaxLineDepth => ActiveMap == null ? EquippedLineDepth :
+            Mathf.Min(EquippedLineDepth, ActiveMap.MaxDepthMeters);
         public int EffectiveHookCapacity => runtimeStats.HookCapacity > 0
             ? runtimeStats.HookCapacity
             : config != null ? config.HookCapacity : 0;
@@ -82,7 +90,7 @@ namespace Fishapocalypse.Fishing
             }
         }
         public Vector2 HookPosition => hookMotor == null ? Vector2.zero : hookMotor.Body.position;
-        public float CurrentDepth => hookMotor == null ? 0f : Mathf.Max(0f, surfaceY - hookMotor.Body.position.y);
+        public float CurrentDepth => hookMotor == null ? 0f : Mathf.Clamp(surfaceY - hookMotor.Body.position.y, 0f, EffectiveMaxLineDepth);
         public float SurfaceY => surfaceY;
         public bool CanCast => isPrepared && Phase == FishingPhase.PreDive && !FishingPokiService.InputBlocked;
 
@@ -134,9 +142,10 @@ private void Update()
 
             if (Phase == FishingPhase.Descending)
             {
-                if (CurrentDepth < EffectiveMaxLineDepth) return;
+                if (hookMotor.Body.position.y > surfaceY - EffectiveMaxLineDepth) return;
 
                 hookMotor.ClampToDepth(surfaceY, EffectiveMaxLineDepth);
+                ReachedMapBottom = ActiveMap != null && EffectiveMaxLineDepth >= ActiveMap.MaxDepthMeters;
                 BeginReeling(FishingReelReason.MaxDepth);
                 return;
             }
@@ -171,6 +180,12 @@ private void Update()
             if (!HasDependencies())
                 throw new InvalidOperationException("Cannot prepare a fishing run without all Phase 1 dependencies.");
 
+            if (!config.TryValidateMaps(out string error))
+            {
+                isPrepared = false;
+                throw new InvalidOperationException(error);
+            }
+            if (!config.ContainsMap(ActiveMap)) ActiveMap = config.Maps.Count > 0 ? config.Maps[0] : null;
             FinishTelemetryRun(false);
             if (runLedger != null && runLedger.IsMutable) runLedger.Abandon();
             surfaceY = surfaceAnchor.position.y;
@@ -183,6 +198,7 @@ private void Update()
             CatchCount = 0;
             SoftHazardCount = 0;
             LineDamaged = false;
+            ReachedMapBottom = false;
             ReelReason = FishingReelReason.None;
             finalizedSummary = null;
             nextSourceOrdinal = 0;
@@ -214,15 +230,38 @@ private void Update()
             resultsPresenterCount = Mathf.Max(0, resultsPresenterCount - 1);
         }
 
+        public bool IsMapCompleted(FishingMapDefinition map) => config != null && config.ContainsMap(map) &&
+            economyController != null && economyController.IsMapCompleted(map.Id);
+
+        public bool IsMapUnlocked(FishingMapDefinition map) => config != null && config.ContainsMap(map) &&
+            (economyController != null ? economyController.IsMapUnlocked(map) : string.IsNullOrEmpty(map.RequiredCompletedMapId));
+
+        public bool TrySelectMap(FishingMapDefinition map)
+        {
+            if (!CanCast || !IsMapUnlocked(map)) return false;
+            ActiveMap = map;
+            RuntimeStatsChanged?.Invoke();
+            return true;
+        }
+
+        // Both the setup button and Fishing/Cast request the chooser. Only Play (or the
+        // platform resuming that Play request) starts the selected dive.
+        public void RequestCast()
+        {
+            if (!CanCast) return;
+            if (config.Maps.Count == 0) TryCast();
+            else MapSelectionRequested?.Invoke();
+        }
+
         public bool TryCast()
         {
-            if (!CanCast) return false;
+            if (!CanCast || (config.Maps.Count > 0 && !IsMapUnlocked(ActiveMap))) return false;
             if (FishingPokiService.TryDeferCast(this)) return false;
 
             CaptureRuntimeStats();
             RuntimeStatsChanged?.Invoke();
             Phase = FishingPhase.Descending;
-            hookMotor.BeginDescent(config.LineSpeed, config.HorizontalSpeed);
+            hookMotor.BeginDescent(config.LineSpeed, config.HorizontalSpeed, surfaceY - EffectiveMaxLineDepth);
             telemetryRunActive = true;
             FishingPokiService.Measure("run", "fishing", "start");
             StartTelemetryStage("descent");
@@ -331,16 +370,32 @@ private void Update()
 
             if (finalizedSummary == null)
             {
-                finalizedSummary = runLedger.FinalizeRun();
+                finalizedSummary = runLedger.FinalizeRun(ActiveMap?.Id, ReachedMapBottom);
                 FinishTelemetryRun(true);
                 FishingPokiService.Measure("run-outcome", "catch", FishingPokiTelemetry.CountBucket(CatchCount));
                 FishingPokiService.Measure("run-outcome", "hazards", FishingPokiTelemetry.CountBucket(SoftHazardCount));
                 FishingPokiService.Measure("run-outcome", "payout", FishingPokiTelemetry.CurrencyBucket(finalizedSummary.FinalBalance));
                 Phase = FishingPhase.Results;
+                if (!TrySaveMapCompletion(out string error))
+                    Debug.LogWarning($"Map progress was not saved: {error}", this);
                 PhaseChanged?.Invoke(Phase);
                 RunFinalized?.Invoke(finalizedSummary);
             }
             return finalizedSummary;
+        }
+
+        // Finalization is the only completion boundary. A failed write can be retried
+        // on Results without replaying the shootout or settling the payout twice.
+        public bool TrySaveMapCompletion(out string error)
+        {
+            error = string.Empty;
+            if (finalizedSummary == null || !finalizedSummary.ReachedMapBottom) return true;
+            if (Phase != FishingPhase.Results || ActiveMap == null || ActiveMap.Id != finalizedSummary.MapId || economyController == null)
+            {
+                error = "No finalized map or player save is available.";
+                return false;
+            }
+            return economyController.TryCompleteMap(ActiveMap, out error);
         }
 
         private bool BeginReeling(FishingReelReason reason)

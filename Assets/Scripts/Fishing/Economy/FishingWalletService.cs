@@ -23,6 +23,7 @@ namespace Fishapocalypse.Fishing
         public int laserRadiusTier;
         public int laserFireIntervalTier;
         public List<string> unlockedWeaponIds = new List<string>();
+        public List<string> completedMapIds = new List<string>();
 
         public FishingSaveData Clone()
         {
@@ -45,7 +46,10 @@ namespace Fishapocalypse.Fishing
                 laserFireIntervalTier = laserFireIntervalTier,
                 unlockedWeaponIds = unlockedWeaponIds == null
                     ? new List<string>()
-                    : new List<string>(unlockedWeaponIds)
+                    : new List<string>(unlockedWeaponIds),
+                completedMapIds = completedMapIds == null
+                    ? new List<string>()
+                    : new List<string>(completedMapIds)
             };
         }
     }
@@ -122,11 +126,18 @@ namespace Fishapocalypse.Fishing
             }
             catch (Exception exception)
             {
-                RestoreKey(primaryKey, previousPrimary);
-                RestoreKey(backupKey, previousBackup);
-                try { PlayerPrefs.Save(); }
-                catch (Exception) { }
                 error = exception.Message;
+                try
+                {
+                    RestoreKey(primaryKey, previousPrimary);
+                    RestoreKey(backupKey, previousBackup);
+                    PlayerPrefs.Save();
+                }
+                catch (Exception restoreException)
+                {
+                    // An unavailable or full store can reject the rollback too. Still report a failed commit.
+                    error += $" Restoring the previous fishing save also failed: {restoreException.Message}";
+                }
                 return false;
             }
         }
@@ -237,6 +248,20 @@ namespace Fishapocalypse.Fishing
                 error = "Fishing save contains upgrades for a locked weapon.";
                 return false;
             }
+            if (data.completedMapIds == null)
+            {
+                error = "Fishing save is missing map progress.";
+                return false;
+            }
+            HashSet<string> mapIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in data.completedMapIds)
+            {
+                if (string.IsNullOrWhiteSpace(id) || !mapIds.Add(id))
+                {
+                    error = $"Fishing save contains an empty or duplicate completed map ID '{id}'.";
+                    return false;
+                }
+            }
             error = string.Empty;
             return true;
         }
@@ -284,14 +309,23 @@ namespace Fishapocalypse.Fishing
                 return false;
             }
             migrated = source.Clone();
-            migrated.version = FishingEconomyCatalog.CurrentSaveVersion;
-            for (int i = 0; i < migrated.unlockedWeaponIds.Count; i++)
-                migrated.unlockedWeaponIds[i] = MigrateWeaponId(migrated.unlockedWeaponIds[i]);
-            if (source.version == 0 && !migrated.unlockedWeaponIds.Contains(catalog.DefaultWeaponId))
-                migrated.unlockedWeaponIds.Insert(0, catalog.DefaultWeaponId);
-            migrated.equippedWeaponId = string.IsNullOrEmpty(source.equippedWeaponId)
-                ? catalog.DefaultWeaponId : MigrateWeaponId(source.equippedWeaponId);
-            return true;
+            if (source.version < 2)
+            {
+                for (int i = 0; i < migrated.unlockedWeaponIds.Count; i++)
+                    migrated.unlockedWeaponIds[i] = MigrateWeaponId(migrated.unlockedWeaponIds[i]);
+                if (source.version == 0 && !migrated.unlockedWeaponIds.Contains(catalog.DefaultWeaponId))
+                    migrated.unlockedWeaponIds.Insert(0, catalog.DefaultWeaponId);
+                migrated.equippedWeaponId = string.IsNullOrEmpty(source.equippedWeaponId)
+                    ? catalog.DefaultWeaponId : MigrateWeaponId(source.equippedWeaponId);
+                migrated.version = 2;
+            }
+            if (migrated.version == 2)
+            {
+                // Earlier saves did not track maps. Gear and payouts are not completion evidence.
+                migrated.completedMapIds.Clear();
+                migrated.version = 3;
+            }
+            return migrated.version == FishingEconomyCatalog.CurrentSaveVersion;
         }
 
         private static string MigrateWeaponId(string weaponId)
@@ -359,6 +393,42 @@ namespace Fishapocalypse.Fishing
             FishingSaveData candidate = state.Clone();
             candidate.equippedWeaponId = weaponId;
             if (!repository.TrySave(candidate, out _)) return false;
+            state = candidate;
+            OwnershipChanged?.Invoke();
+            return true;
+        }
+
+        public bool IsMapCompleted(string id) => !string.IsNullOrWhiteSpace(id) && state.completedMapIds.Contains(id);
+
+        public bool IsMapUnlocked(FishingMapDefinition map)
+        {
+            return map != null && !string.IsNullOrWhiteSpace(map.Id) &&
+                (string.IsNullOrEmpty(map.RequiredCompletedMapId) || IsMapCompleted(map.RequiredCompletedMapId) ||
+                 IsMapCompleted(map.Id));
+        }
+
+        public bool TryCompleteMap(FishingMapDefinition map, out string error)
+        {
+            if (map == null || string.IsNullOrWhiteSpace(map.Id))
+            {
+                error = "A map with a stable ID is required.";
+                return false;
+            }
+            if (IsMapCompleted(map.Id))
+            {
+                error = string.Empty;
+                return true;
+            }
+            if (!IsMapUnlocked(map))
+            {
+                error = $"Complete the prerequisite map before {map.DisplayName}.";
+                return false;
+            }
+
+            FishingSaveData candidate = state.Clone();
+            candidate.completedMapIds.Add(map.Id);
+            if (!repository.TrySave(candidate, out error)) return false;
+
             state = candidate;
             OwnershipChanged?.Invoke();
             return true;

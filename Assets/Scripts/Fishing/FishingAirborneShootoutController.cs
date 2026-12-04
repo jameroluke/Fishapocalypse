@@ -598,7 +598,9 @@ namespace Fishapocalypse.Fishing
             FishingRunSummary summary = runController.FinalizeCurrentRun();
             ShootoutFinalized?.Invoke(summary);
             ShootoutCompleted?.Invoke();
-            if (!runController.HasResultsPresenter) runController.PrepareRun();
+            // Without a results screen, do not throw away a qualifying result whose save still needs a retry.
+            if (!runController.HasResultsPresenter &&
+                (!summary.ReachedMapBottom || runController.IsMapCompleted(runController.ActiveMap))) runController.PrepareRun();
         }
 
         private void OnPointerPerformed(InputAction.CallbackContext context)

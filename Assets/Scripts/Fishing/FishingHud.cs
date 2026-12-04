@@ -132,7 +132,7 @@ namespace Fishapocalypse.Fishing
 
         private void OnCastButtonClicked()
         {
-            runController?.TryCast();
+            runController?.RequestCast();
         }
 
         private void OnPhaseChanged(FishingPhase phase)
@@ -239,7 +239,7 @@ private void RefreshStaticLabels()
 
             FishingRunConfig runConfig = runController.Config;
             setupLabel.text =
-                $"MAX LINE  {runController.EffectiveMaxLineDepth:0} m     " +
+                $"MAX LINE  {runController.EquippedLineDepth:0} m     " +
                 $"LINE SPEED  {runConfig.LineSpeed:0.0} m/s     " +
                 $"REEL  {runConfig.ReelSpeedMultiplier:0.0}x\n" +
                 $"HORIZONTAL  {runConfig.HorizontalSpeed:0.0} m/s     " +

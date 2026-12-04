@@ -29,7 +29,7 @@ namespace Fishapocalypse.Fishing
     [CreateAssetMenu(fileName = "FishingEconomyCatalog", menuName = "Fishapocalypse/Fishing Economy Catalog")]
     public sealed class FishingEconomyCatalog : ScriptableObject
     {
-        public const int CurrentSaveVersion = 2;
+        public const int CurrentSaveVersion = 3;
 
         [SerializeField, Min(1)] private int saveVersion = CurrentSaveVersion;
         [SerializeField] private string defaultWeaponId = "pistol";

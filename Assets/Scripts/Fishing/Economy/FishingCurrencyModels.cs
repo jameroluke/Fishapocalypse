@@ -123,8 +123,12 @@ namespace Fishapocalypse.Fishing
             int hazardPenalties,
             int finalBalance,
             bool penaltyProtectionActive,
-            IReadOnlyList<FishingCurrencyTransaction> transactions)
+            IReadOnlyList<FishingCurrencyTransaction> transactions,
+            string mapId,
+            bool reachedMapBottom)
         {
+            MapId = mapId;
+            ReachedMapBottom = reachedMapBottom;
             RunId = runId;
             EarnedRewards = earnedRewards;
             HazardPenalties = hazardPenalties;
@@ -135,6 +139,8 @@ namespace Fishapocalypse.Fishing
             Transactions = copy;
         }
 
+        public string MapId { get; }
+        public bool ReachedMapBottom { get; }
         public string RunId { get; }
         public int EarnedRewards { get; }
         public int HazardPenalties { get; }

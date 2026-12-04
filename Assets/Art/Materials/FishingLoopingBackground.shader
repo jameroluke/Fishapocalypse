@@ -7,6 +7,7 @@ Shader "Fishapocalypse/Looping Background"
         _SkyTex("Repeating Sky", 2D) = "white" {}
         _Layout("Origin XY, Tile Width, Waterline", Vector) = (0, 0, 12.4, 0.795)
         _TransitionHeight("Transition Height", Float) = 1.5
+        _UnderwaterTint("Map Water Colour (A = strength)", Color) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -27,6 +28,7 @@ Shader "Fishapocalypse/Looping Background"
                 float4 _SurfaceTex_TexelSize;
                 float4 _UnderwaterTex_TexelSize;
                 float4 _SkyTex_TexelSize;
+                half4 _UnderwaterTint;
                 float4 _Layout;
                 float _TransitionHeight;
             CBUFFER_END
@@ -36,8 +38,12 @@ Shader "Fishapocalypse/Looping Background"
             half4 SampleLoop(TEXTURE2D_PARAM(tex, texSampler), float2 uv)
             {
                 float v = frac(uv.y) * 0.92;
-                half4 current = SAMPLE_TEXTURE2D(tex, texSampler, float2(uv.x, v));
-                half4 previous = SAMPLE_TEXTURE2D(tex, texSampler, float2(uv.x, v + 0.92));
+                // Derive mip gradients before wrapping; a discontinuous frac derivative can
+                // otherwise leave a one-pixel stripe at each tile boundary on mipmapped art.
+                float2 coord = float2(uv.x, v);
+                float2 dx = ddx(uv) * float2(1, 0.92), dy = ddy(uv) * float2(1, 0.92);
+                half4 current = SAMPLE_TEXTURE2D_GRAD(tex, texSampler, coord, dx, dy);
+                half4 previous = SAMPLE_TEXTURE2D_GRAD(tex, texSampler, coord + float2(0, 0.92), dx, dy);
                 return lerp(previous, current, smoothstep(0, 0.08, v));
             }
             Varyings Vert(Attributes input)
@@ -64,6 +70,10 @@ Shader "Fishapocalypse/Looping Background"
                 float blendHeight = min(_TransitionHeight, surfaceHeight * 0.2);
                 half4 color = lerp(underwater, surface, smoothstep(bottom, bottom+blendHeight, y));
                 color = lerp(color, sky, smoothstep(top-blendHeight, top, y));
+                // Fade the map's grade in below the waterline, retaining the painting's light and shadow.
+                half light = dot(color.rgb, half3(0.2126, 0.7152, 0.0722));
+                half amount = _UnderwaterTint.a * smoothstep(0, blendHeight * 2, _Layout.y - y);
+                color.rgb = lerp(color.rgb, _UnderwaterTint.rgb * (0.5 + light), amount);
                 return half4(color.rgb, 1);
             }
             ENDHLSL

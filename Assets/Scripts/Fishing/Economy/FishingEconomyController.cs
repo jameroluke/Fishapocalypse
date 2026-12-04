@@ -26,8 +26,23 @@ namespace Fishapocalypse.Fishing
             ? catalog.Products
             : Array.Empty<FishingEconomyProduct>();
 
+#if UNITY_EDITOR
+        // Real-scene PlayMode tests supply a disposable store before the serialized component awakens.
+        // A test that reaches Results must never unlock a map in the developer's own save.
+        public static IFishingSaveStore EditorSaveStoreOverride { get; set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetEditorStore() => EditorSaveStoreOverride = null;
+#endif
         private void Awake()
         {
+            if (wallet != null) return;
+#if UNITY_EDITOR
+            if (EditorSaveStoreOverride != null)
+            {
+                Initialize(catalog, EditorSaveStoreOverride);
+                return;
+            }
+#endif
             Initialize(catalog, new PlayerPrefsFishingSaveStore(saveKeyPrefix));
         }
 
@@ -93,6 +108,17 @@ namespace Fishapocalypse.Fishing
         {
             return wallet != null && catalog.TryGetTierEffect(kind, wallet.GetOwnedTier(kind), out float value)
                 ? value : fallback;
+        }
+
+        public bool IsMapCompleted(string id) => wallet != null && wallet.IsMapCompleted(id);
+        public bool IsMapUnlocked(FishingMapDefinition map) => wallet != null && wallet.IsMapUnlocked(map);
+
+        // Only the run knows whether its depth objective and finalization succeeded. Payout is settled separately.
+        public bool TryCompleteMap(FishingMapDefinition map, out string error)
+        {
+            if (wallet != null) return wallet.TryCompleteMap(map, out error);
+            error = "The Fish Bucks wallet is not ready.";
+            return false;
         }
 
         public bool CanAfford(int price) => wallet != null && wallet.CanAfford(price);
