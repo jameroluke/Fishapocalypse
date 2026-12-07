@@ -1,10 +1,14 @@
 # Fishapocalypse
 
-A 2D fishing action game built in Unity. Guide your grapple through the water, reel in your catch, and shoot airborne fish to earn coins for upgrades.
+A 2D fishing action game made in Unity with a lightweight HTML Canvas edition. Guide your grapple through the water, reel in your catch, and shoot airborne fish to earn coins for upgrades.
 
 ## Play the game
 
 **[Play Fishapocalypse in your browser](https://jameroluke.github.io/Fishapocalypse/)**
+
+The HTML edition lives in `docs/`. Open `docs/index.html` to play locally, or serve the folder on a static host. The browser edition keeps its own save for Fish Bucks, upgrades, map unlocks, and tutorial progress.
+
+In the HTML edition, watch a demo ad after an earning run to double its payout, or simulate a Fish Bucks purchase in the Harbor Shop. Both are local demos with no real charges or ad service.
 
 ## How to play
 

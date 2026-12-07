@@ -1,45 +1,112 @@
-<!DOCTYPE html>
-<html lang="en-us">
-  <head>
-    <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Unity Web Player | Fishapocalypse</title>
-  </head>
-  <body style="text-align: center; padding: 0; border: 0; margin: 0;">
-    <canvas id="unity-canvas" width=540 height=960 tabindex="-1" style="width: 540px; height: 960px; background: #231F20"></canvas>
-    <script src="Build/3df1e427490e03f11b2fe905e13d863e.loader.js"></script>
-    <script>
-      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-        // Mobile device style: fill the whole browser client area with the game canvas:
-        var meta = document.createElement('meta');
-        meta.name = 'viewport';
-        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
-        document.getElementsByTagName('head')[0].appendChild(meta);
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081c31">
+  <meta name="description" content="Dive for fish, reel them in, and blast your catch in Fishapocalypse.">
+  <title>Fishapocalypse</title>
+  <link rel="icon" href="media/hook.webp" type="image/webp">
+  <link rel="stylesheet" href="game.css">
+  <script defer src="progression.js"></script>
+  <script defer src="render.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Fishapocalypse">
+    <canvas id="ocean" width="540" height="960" aria-label="Fishing and shootout playfield"></canvas>
 
-        var canvas = document.querySelector("#unity-canvas");
-        canvas.style.width = "100%";
-        canvas.style.height = "100%";
-        canvas.style.position = "fixed";
+    <header class="topbar">
+      <button id="sound" class="sound" type="button" aria-pressed="false" title="Toggle sound">Sound on</button>
+      <div class="wallet" aria-label="Fish Bucks in your wallet"><span class="coin" aria-hidden="true">F</span><span id="wallet">0 FB</span></div>
+    </header>
 
-        document.body.style.textAlign = "left";
+    <section id="harbor" class="screen" aria-label="Harbor">
+      <picture class="logo"><img src="media/logo.webp" alt="Fishapocalypse" width="540" height="372"></picture>
+      <div class="dock-panel">
+        <div class="section-label">Equip a weapon</div>
+        <div id="weapons" class="weapons" aria-label="Weapons"></div>
+        <button id="select-map" type="button" class="button primary">Select map</button>
+        <button id="open-shop" type="button" class="button secondary">Harbor Shop</button>
+        <p class="controls">Drag or use A / D to steer · Tap or click to shoot</p>
+      </div>
+    </section>
 
-      }
+    <section id="maps" class="screen menu-screen" aria-labelledby="maps-title" hidden>
+      <div class="menu">
+        <div class="menu-header"><h1 id="maps-title">Select map</h1><button type="button" class="back" data-back>Back</button></div>
+        <div id="map-list" class="map-list"></div>
+        <button id="dive" type="button" class="button primary">Play</button>
+      </div>
+    </section>
 
-      createUnityInstance(document.querySelector("#unity-canvas"), {
-        arguments: [],
-        dataUrl: "Build/6493ba6f59487562f3139ad13cffb274.data",
-        frameworkUrl: "Build/dc4a93145549a307c06cabe68fc04217.framework.js",
-        codeUrl: "Build/a39ad0f9527f355c8686f23df57101c9.wasm",
-        streamingAssetsUrl: "StreamingAssets",
-        companyName: "DefaultCompany",
-        productName: "Fishapocalypse",
-        productVersion: "1.0",
-        // matchWebGLToCanvasSize: false, // Uncomment this to separately control WebGL canvas render size and DOM element size.
-        // devicePixelRatio: 1, // Uncomment this to override low DPI rendering on high DPI displays.
-      }).then((unityInstance) => {
-      }).catch((message) => {
-        alert(message);
-      });
-    </script>
-  </body>
+    <section id="shop" class="screen menu-screen" aria-labelledby="shop-title" hidden>
+      <div class="menu">
+        <div class="menu-header"><h1 id="shop-title">Harbor Shop</h1><button type="button" class="back" data-back>Back</button></div>
+        <div id="shop-tabs" class="shop-tabs" aria-label="Upgrade categories"></div>
+        <div id="products" class="products"></div>
+        <button id="open-purchase" type="button" class="button secondary">Buy Fish Bucks · Demo</button>
+        <p id="shop-message" class="shop-message" role="status"></p>
+      </div>
+    </section>
+
+    <section id="hud" class="screen hud" aria-label="Run stats" hidden>
+      <div class="hud-top">
+        <div class="stat"><span id="depth-label">Depth</span><strong id="depth">0 / 100 m</strong></div>
+        <div class="stat"><span id="catch-label">Catch</span><strong id="catch">0 / 30</strong></div>
+        <div class="stat"><span>Run earnings</span><strong id="earnings">0 FB</strong></div>
+      </div>
+      <div class="hud-bottom">
+        <div id="phase" class="phase"></div>
+        <p id="hint"></p>
+      </div>
+    </section>
+
+    <section id="lesson" class="lesson" role="dialog" aria-modal="true" aria-labelledby="lesson-title" hidden>
+      <h2 id="lesson-title"></h2>
+      <p id="lesson-text"></p>
+      <button id="lesson-next" type="button" class="button primary">Got it</button>
+    </section>
+
+    <section id="results" class="screen menu-screen" aria-labelledby="results-title" hidden>
+      <div class="menu">
+        <div class="menu-header"><h1 id="results-title">Run results</h1></div>
+        <p id="result-map" class="result-map"></p>
+        <dl class="results-stats">
+          <div><dt>Fish caught</dt><dd id="result-caught"></dd></div>
+          <div><dt>Fish shot</dt><dd id="result-shot"></dd></div>
+          <div><dt>Fish rewards</dt><dd id="result-rewards"></dd></div>
+          <div><dt>Hazard penalties</dt><dd id="result-penalties"></dd></div>
+          <div class="payout"><dt>Payout</dt><dd id="result-payout"></dd></div>
+        </dl>
+        <button id="settle" type="button" class="button primary">Settle payout</button>
+        <button id="watch-ad" type="button" class="button secondary" hidden>Watch demo ad · 2× payout</button>
+        <button id="next-run" type="button" class="button secondary" disabled>Next run</button>
+        <p id="result-message" class="shop-message" role="status"></p>
+      </div>
+    </section>
+
+    <dialog id="demo-ad" class="demo-dialog" aria-labelledby="demo-ad-title" aria-describedby="demo-ad-info">
+      <div class="menu">
+        <h2 id="demo-ad-title">Demo ad</h2>
+        <p id="demo-ad-info" class="demo-copy">Finish the preview to double this run’s payout.</p>
+        <progress id="ad-progress" aria-label="Demo ad progress" value="0"></progress>
+        <p id="ad-remaining" class="demo-copy"></p>
+        <form method="dialog"><button type="submit" class="button secondary" autofocus>Cancel</button></form>
+      </div>
+    </dialog>
+
+    <dialog id="demo-purchase" class="demo-dialog" aria-labelledby="demo-purchase-title" aria-describedby="demo-purchase-info">
+      <div class="menu">
+        <h2 id="demo-purchase-title">Demo purchase</h2>
+        <div class="demo-pack"><strong id="demo-pack-amount"></strong><span id="demo-pack-price"></span></div>
+        <p id="demo-purchase-info" class="demo-copy">This is a simulated purchase. You won’t be charged.</p>
+        <button id="confirm-purchase" type="button" class="button primary">Simulate purchase</button>
+        <form method="dialog"><button type="submit" class="button secondary" autofocus>Cancel</button></form>
+        <p id="purchase-message" class="shop-message" role="status"></p>
+      </div>
+    </dialog>
+    <noscript>Enable JavaScript to play Fishapocalypse.</noscript>
+  </main>
+</body>
 </html>

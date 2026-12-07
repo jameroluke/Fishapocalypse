@@ -19,3 +19,4 @@
 - Organize Harbor Shop products into Hook, Pistol, Shotgun and Laser grids. Hide a locked weapon's upgrade cards until its unlock is owned, and refresh the active tab immediately after purchasing the unlock.
 - For tiered Harbor Shop upgrades, render one progressive card per upgrade category. Derive its current value, next tier, price, and MAXED state from the catalog and owned tier instead of authoring one card per tier.
 - For portrait conversion, validate UI legibility and gameplay-object proportions together at the actual target aspect. Do not solve oversized world objects by zooming out so far that the hook/fish become tiny, and do not treat Canvas fit alone as readable typography; compare screenshots before saving.
+- In the browser port, resize encounters at their shared world dimensions so the Canvas art, collision bounds, spawn clearance, and tutorial highlights stay aligned. Verify an avoidable route at the deepest map and inspect the result at phone size.
