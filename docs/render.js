@@ -8,30 +8,64 @@ window.FishView = (canvas) => {
   const backgroundWidth = 12.4 * pixelsPerMeter;
   const backgroundLeft = (width - backgroundWidth) / 2;
   const edgeBlend = 1.5 * pixelsPerMeter;
+  const surfaceHorizon = 0.607;
+  const harborWaterline = height * 0.48;
   const framesPerSprite = 6;
+  const maxBackingScale = 2;
   const context = canvas.getContext("2d", { alpha: false });
   const images = {};
+  let renderedScene = null;
+  // Each row records its sprite key, center, and visible size in 256 px frames.
+  // Keep the measured bounds here so file:// and hosted builds use the same scale.
   const rows = {
-    fish: ["small_fry_a", "small_fry_b", "small_fry_c", "small_fry_d", "small_fry_e",
-      "medium_swimmer_a", "medium_swimmer_b", "medium_swimmer_c"],
-    obstacles: ["old_tire", "paper_scrap", "plastic_bag", "tin_can", "naval_mine",
-      "reef_wall", "rock_shelf"],
+    fish: [
+      ["small_fry_a", 128, 128.5, 204, 163],
+      ["small_fry_b", 128, 127, 204, 176],
+      ["small_fry_c", 128, 127.5, 202, 189],
+      ["small_fry_d", 128, 128.5, 204, 87],
+      ["small_fry_e", 128, 127.5, 204, 159],
+      ["medium_swimmer_a", 128, 129, 204, 166],
+      ["medium_swimmer_b", 128, 128, 204, 190],
+      ["medium_swimmer_c", 128, 128, 204, 132],
+    ],
+    obstacles: [
+      ["old_tire", 127.5, 128, 205, 190],
+      ["paper_scrap", 127.5, 128.5, 205, 175],
+      ["plastic_bag", 128.5, 128, 185, 208],
+      ["tin_can", 128, 128, 144, 206],
+      ["naval_mine", 128, 128, 204, 198],
+      ["reef_wall", 128, 128.5, 204, 171],
+      ["rock_shelf", 128, 128.5, 204, 105],
+    ],
   };
   const atlas = new Map();
   const waterTints = {
-    level_01: "rgba(30, 186, 238, .16)",
-    level_02: "rgba(5, 100, 140, .22)",
-    level_03: "rgba(11, 31, 85, .38)",
+    level_01: "rgba(47, 207, 199, .13)",
+    level_02: "rgba(16, 79, 118, .23)",
+    level_03: "rgba(27, 42, 94, .39)",
   };
 
   const ready = Promise.all([
     loadImage("sky", makeLoop),
     loadImage("underwater", makeLoop),
     loadImage("surface", fadeSurfaceEdges),
+    loadImage("harbor-boat"),
     loadImage("hook"),
-    loadImage("fish", readAtlas),
-    loadImage("obstacles", readAtlas),
+    loadImage("fish", registerAtlas),
+    loadImage("obstacles", registerAtlas),
   ]);
+
+  new ResizeObserver(resizeCanvas).observe(canvas);
+  window.addEventListener("resize", resizeCanvas);
+
+  function resizeCanvas() {
+    const displayWidth = Math.round(canvas.getBoundingClientRect().width * window.devicePixelRatio);
+    const backingWidth = Math.max(width, Math.min(displayWidth, width * maxBackingScale));
+    if (canvas.width === backingWidth) return;
+    canvas.width = backingWidth;
+    canvas.height = Math.round(height * backingWidth / width);
+    if (renderedScene) draw(renderedScene);
+  }
 
   function loadImage(name, prepare = (image) => image) {
     return new Promise((resolve) => {
@@ -92,46 +126,17 @@ window.FishView = (canvas) => {
     return surface;
   }
 
-  function readAtlas(image, name) {
+  function registerAtlas(image, name) {
     const cell = image.width / framesPerSprite;
-    const sheet = buffer(image.width, image.height);
-    const pixelsContext = sheet.getContext("2d", { willReadFrequently: true });
-    let pixels;
-    try {
-      pixelsContext.drawImage(image, 0, 0);
-      pixels = pixelsContext.getImageData(0, 0, sheet.width, sheet.height).data;
-    } catch {
-      // A local file may disallow reading back pixels. The atlas still draws normally.
-    }
-
-    rows[name].forEach((key, row) => {
-      const frameY = row * cell;
-      let left = cell;
-      let right = 0;
-      let top = cell;
-      let bottom = 0;
-      if (pixels) {
-        for (let y = 0; y < cell; y++) {
-          for (let x = 0; x < image.width; x++) {
-            const alpha = pixels[((frameY + y) * image.width + x) * 4 + 3];
-            if (alpha < 24) continue;
-            const frameX = x % cell;
-            left = Math.min(left, frameX);
-            right = Math.max(right, frameX + 1);
-            top = Math.min(top, y);
-            bottom = Math.max(bottom, y + 1);
-          }
-        }
-      }
-      const hasBounds = right > left && bottom > top;
+    rows[name].forEach(([key, centerX, centerY, spanX, spanY], row) => {
       atlas.set(key, {
         image,
         cell,
-        frameY,
-        spanX: hasBounds ? right - left : cell * 0.8,
-        spanY: hasBounds ? bottom - top : cell * 0.8,
-        centerX: hasBounds ? (left + right) / 2 : cell / 2,
-        centerY: hasBounds ? (top + bottom) / 2 : cell / 2,
+        frameY: row * cell,
+        spanX,
+        spanY,
+        centerX,
+        centerY,
         fps: name === "fish" ? 10 : (key === "reef_wall" || key === "rock_shelf") ? 4 : 6,
       });
     });
@@ -139,9 +144,12 @@ window.FishView = (canvas) => {
   }
 
   function draw(scene) {
-    const surfaceY = screenY(0, scene);
+    renderedScene = scene;
+    const harbor = scene.phase === "harbor";
+    const surfaceY = harbor ? harborWaterline : screenY(0, scene);
     context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     drawBackground(scene, surfaceY);
+    if (harbor && images["harbor-boat"]) drawHarborBoat(images["harbor-boat"], surfaceY);
     const hookVisible = scene.hookVisible ?? (
       scene.phase === "harbor" || scene.phase === "descend" || scene.phase === "reel"
     );
@@ -152,6 +160,7 @@ window.FishView = (canvas) => {
     if (scene.highlight) drawHighlight(scene.highlight, scene);
     if (scene.aim) drawAim(scene.aim, scene);
     for (const effect of scene.effects) drawEffect(effect, scene);
+    if (scene.debug) drawHitboxes(scene, hookVisible);
   }
 
   function screenX(x) {
@@ -162,15 +171,41 @@ window.FishView = (canvas) => {
     return height / 2 + (depth - scene.camera) * pixelsPerMeter;
   }
 
+  function drawHitboxes(scene, hookVisible) {
+    if (scene.phase !== "descend" && scene.phase !== "reel" && scene.phase !== "shoot") return;
+    context.save();
+    context.lineWidth = 2;
+    for (const item of scene.encounters) {
+      const target = (scene.phase === "descend" && item.state === "swim") ||
+        (scene.phase === "shoot" && item.state === "airborne" && item.d < 0);
+      if (!target) continue;
+      const y = screenY(item.d, scene);
+      const margin = Math.max(item.hitX, item.hitY) * pixelsPerMeter;
+      if (y < -margin || y > height + margin) continue;
+      context.strokeStyle = item.kind === "fish" ? "#a4ffdb" : "#ff967f";
+      context.beginPath();
+      context.ellipse(screenX(item.x), y, item.hitX * pixelsPerMeter, item.hitY * pixelsPerMeter,
+        item.angle, 0, 2 * Math.PI);
+      context.stroke();
+    }
+    if (hookVisible) {
+      context.strokeStyle = "#fff0b3";
+      context.beginPath();
+      context.arc(screenX(scene.hookX), screenY(scene.depth, scene), scene.hookRadius * pixelsPerMeter, 0, 2 * Math.PI);
+      context.stroke();
+    }
+    context.restore();
+  }
+
   function drawBackground(scene, surfaceY) {
     const waterStart = Math.max(0, Math.min(height, surfaceY));
     const surface = images.surface;
-    const surfaceHeight = backgroundWidth * (surface ? surface.height / surface.width : 1672 / 941);
-    const top = surfaceY - surfaceHeight * (1 - 0.795);
+    const surfaceHeight = surface ? backgroundWidth * surface.height / surface.width : backgroundWidth;
+    const top = surfaceY - surfaceHeight * surfaceHorizon;
     const bottom = top + surfaceHeight;
-    context.fillStyle = "#2e96dc";
+    context.fillStyle = "#fa905e";
     context.fillRect(0, 0, width, waterStart);
-    context.fillStyle = "#07314f";
+    context.fillStyle = "#0d6091";
     context.fillRect(0, waterStart, width, height - waterStart);
     drawLoop(images.sky, top, 0, Math.min(height, top + edgeBlend));
     drawLoop(images.underwater, bottom, Math.max(0, bottom - edgeBlend), height);
@@ -186,6 +221,20 @@ window.FishView = (canvas) => {
       context.fillStyle = fade;
       context.fillRect(0, waterStart, width, height - waterStart);
     }
+  }
+
+  function drawHarborBoat(boat, surfaceY) {
+    const boatWidth = 320;
+    const boatHeight = boatWidth * boat.height / boat.width;
+    const keel = surfaceY + 16;
+    context.save();
+    context.strokeStyle = "#b9faf3a8";
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.ellipse(width / 2, keel, 165, 13, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.drawImage(boat, (width - boatWidth) / 2, keel - boatHeight, boatWidth, boatHeight);
+    context.restore();
   }
 
   function drawLoop(tile, anchor, from, to) {
@@ -212,10 +261,10 @@ window.FishView = (canvas) => {
     context.beginPath();
     context.moveTo(anchor, surfaceY);
     context.lineTo(endX, endY);
-    context.strokeStyle = "rgba(6, 29, 40, .8)";
+    context.strokeStyle = "#27546c";
     context.lineWidth = 4.5;
     context.stroke();
-    context.strokeStyle = "#d8bd8f";
+    context.strokeStyle = "#fff0bd";
     context.lineWidth = 2.2;
     context.stroke();
     if (surfaceY >= 0 && surfaceY <= height && scene.phase !== "harbor") {
@@ -371,7 +420,7 @@ window.FishView = (canvas) => {
     context.save();
     context.globalAlpha = Math.max(0, 1 - effect.age);
     if (effect.text) {
-      context.font = "bold 24px system-ui, sans-serif";
+      context.font = "900 24px 'Trebuchet MS', system-ui, sans-serif";
       context.textAlign = "center";
       context.lineJoin = "round";
       context.lineWidth = 4;

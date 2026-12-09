@@ -55,8 +55,8 @@
     shoot: "ShootoutFish", hazard: "ShootoutHazard",
   };
   const scene = {
-    phase: "harbor", time: 0, depth: 0, maxDepth: 100, camera: harborCamera, hookX: 0,
-    hookVisible: false, encounters: [], effects: [], aim: null, target: null, highlight: null,
+    phase: "harbor", time: 0, depth: 0, maxDepth: 100, camera: harborCamera, hookX: 0, hookRadius,
+    hookVisible: false, encounters: [], effects: [], aim: null, target: null, highlight: null, debug: false,
     map: progress.maps[0],
   };
 
@@ -65,11 +65,14 @@
   let pointerId = null;
   let screen = "harbor";
   let selectedMap = progress.maps[0];
+  let demoMode = false;
   let shopTab = "hook";
   let run = null;
   let lesson = null;
   let renderRequest = 0;
   let lastFrame = 0;
+  let debugFrameMs = 0;
+  let nextDebugUpdate = 0;
   let gamepadCast = false;
   let adTimer = 0;
   let muted = false;
@@ -155,6 +158,11 @@
   }
 
   function showHarbor() {
+    if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+    pointerId = null;
+    pointer = null;
+    keys.clear();
+    run = null;
     scene.phase = "harbor";
     scene.camera = harborCamera;
     scene.hookVisible = false;
@@ -191,9 +199,14 @@
     scheduleFrame();
   }
 
-  function showMaps() {
+  function showMaps(demo = false) {
+    demoMode = demo;
+    if (!demo && !progress.isMapUnlocked(selectedMap.id)) selectedMap = progress.maps[0];
+    byId("maps-title").textContent = demo ? "Demo mode" : "Choose level";
+    byId("demo-info").hidden = !demo;
+    byId("dive").textContent = demo ? "Start demo" : "Play";
     const cards = progress.maps.map((map, index) => {
-      const available = progress.isMapUnlocked(map.id);
+      const available = demo || progress.isMapUnlocked(map.id);
       const card = button("map", "", () => {
         selectedMap = map;
         for (const item of byId("map-list").children) {
@@ -202,15 +215,22 @@
       });
       card.disabled = !available;
       card.setAttribute("aria-pressed", String(map.id === selectedMap.id));
+      const logo = new Image(144, 144);
+      logo.src = `media/${map.id}-logo.png`;
+      logo.alt = "";
       const details = document.createElement("span");
       const name = document.createElement("strong");
       name.textContent = map.name;
       const detail = document.createElement("small");
-      detail.textContent = available ? `${map.difficulty} · ${map.depth} m` :
-        `Reach the bottom of ${progress.maps[index - 1].name}`;
+      detail.textContent = `Level ${index + 1} · ${map.difficulty} · ${map.depth} m`;
       details.append(name, detail);
-      card.append(details);
-      if (!available || progress.isMapCompleted(map.id)) {
+      if (!available) {
+        const requirement = document.createElement("small");
+        requirement.textContent = `Complete ${progress.maps[index - 1].name}`;
+        details.append(requirement);
+      }
+      card.append(logo, details);
+      if (!demo && (!available || progress.isMapCompleted(map.id))) {
         const badge = document.createElement("span");
         badge.className = "badge";
         badge.textContent = available ? "Completed" : "Locked";
@@ -301,6 +321,11 @@
     for (let d = 1.5; d < scene.maxDepth; d += rand(1.25, 2.25)) {
       encounters.push(makeFish(...pick(fish), d));
     }
+    if (run.demo) {
+      // Give a first-time demo player an immediate chance to try the shootout.
+      encounters[0].x = 0;
+      encounters[0].speed = 0;
+    }
 
     // Leave a clear start and end, and space each obstacle into a separate depth slot.
     for (let start = 0; start < scene.maxDepth; start += 100) {
@@ -330,14 +355,14 @@
   }
 
   function startRun() {
-    if (screen !== "maps" || !progress.isMapUnlocked(selectedMap.id)) return;
+    if (screen !== "maps" || (!demoMode && !progress.isMapUnlocked(selectedMap.id))) return;
     enableSound();
     run = {
       id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
       stats: progress.stats(), weapon: progress.weapon, caught: [], count: 0, trash: 0, shot: 0,
       balance: 0, rewards: 0, penalties: 0, deepest: 0, reachedBottom: false,
       reload: 0, nextShot: 0, seconds: 0, obstacleSide: Math.random() < 0.5 ? -1 : 1,
-      settled: false, multiplier: 1,
+      settled: false, multiplier: 1, demo: demoMode,
     };
     scene.phase = "descend";
     scene.depth = 0;
@@ -351,6 +376,10 @@
     scene.target = null;
     scene.highlight = null;
     scene.aim = null;
+    byId("demo-actions").hidden = !run.demo;
+    byId("debug-status").hidden = !scene.debug;
+    debugFrameMs = 0;
+    nextDebugUpdate = 0;
     show("hud");
     syncHud();
     play("cast");
@@ -388,6 +417,7 @@
     byId("lesson-next").hidden = id === "shoot";
     panel.hidden = false;
     byId("sound").disabled = true;
+    byId("debug").disabled = true;
     if (id !== "shoot") byId("lesson-next").focus({ preventScroll: true });
   }
 
@@ -402,6 +432,7 @@
     scene.highlight = null;
     byId("lesson").hidden = true;
     byId("sound").disabled = false;
+    byId("debug").disabled = false;
     if (document.activeElement === byId("lesson-next")) document.activeElement.blur();
   }
 
@@ -427,7 +458,7 @@
     run.deepest = scene.depth;
     scene.camera += (Math.max(harborCamera, scene.depth + 1.5) - scene.camera) * (1 - Math.exp(-dt / 0.12));
     moveFish(dt);
-    if (!progress.tutorialSeen) {
+    if (!run.demo && !progress.tutorialSeen) {
       for (const [kind, id] of [["fish", "catch"], ["trash", "trash"], ["obstacle", "obstacle"]]) {
         if (lessonSeen(id)) continue;
         const item = scene.encounters.find((entry) => entry.kind === kind && entry.state === "swim" &&
@@ -594,7 +625,7 @@
       x: pointer.x, d: worldDepth(pointer), radius: run.stats.radius, laser: run.laserHeld,
     } : null;
 
-    if (closest && run.launchElapsed >= 0.22 && !progress.tutorialSeen) {
+    if (closest && run.launchElapsed >= 0.22 && !run.demo && !progress.tutorialSeen) {
       const trash = scene.encounters.find((item) => item.kind === "trash" && item.state === "airborne" &&
         item.d < 0 && Math.abs(item.d - scene.camera) < 7);
       if (trash && !lessonSeen("hazard")) { showLesson("hazard", trash); return; }
@@ -606,6 +637,7 @@
   function syncHud() {
     const shooting = scene.phase === "shoot";
     const reeling = scene.phase === "reel";
+    if (run.demo) byId("demo-reel").disabled = scene.phase !== "descend" || run.count === 0;
     const count = shooting
       ? scene.encounters.filter((item) => item.kind === "fish" && item.state === "airborne").length
       : run.count;
@@ -636,30 +668,34 @@
     scene.effects = [];
     scene.target = null;
     scene.aim = null;
-    if (run.reachedBottom) progress.completeMap(scene.map.id);
+    if (run.reachedBottom && !run.demo) progress.completeMap(scene.map.id);
     const nextMap = progress.maps.find((map) => map.requires === scene.map.id);
+    byId("results-title").textContent = run.demo ? "Demo results" : "Run results";
     byId("result-map").textContent = run.reachedBottom
-      ? `${scene.map.name} completed${nextMap ? ` · ${nextMap.name} unlocked` : ""}`
+      ? `${scene.map.name} completed${nextMap && !run.demo ? ` · ${nextMap.name} unlocked` : ""}`
       : `${scene.map.name} · ${Math.floor(run.deepest)} / ${scene.map.depth} m`;
     byId("result-caught").textContent = run.count;
     byId("result-shot").textContent = run.shot;
     byId("result-rewards").textContent = fb(run.rewards);
     byId("result-penalties").textContent = `−${fb(run.penalties)}`;
     byId("result-payout").textContent = fb(run.balance);
+    byId("result-payout-row").hidden = run.demo;
     byId("result-message").textContent = "";
-    byId("watch-ad").hidden = run.balance <= 0;
+    byId("watch-ad").hidden = run.demo || run.balance <= 0;
     byId("watch-ad").disabled = false;
     byId("watch-ad").textContent = "Watch demo ad · 2× payout";
     byId("settle").textContent = "Settle payout";
     byId("settle").disabled = false;
-    byId("next-run").disabled = true;
+    byId("settle").hidden = run.demo;
+    byId("next-run").textContent = run.demo ? "Back to harbor" : "Next run";
+    byId("next-run").disabled = !run.demo;
     show("results");
-    byId("settle").focus({ preventScroll: true });
+    byId(run.demo ? "next-run" : "settle").focus({ preventScroll: true });
     play("results");
   }
 
   function watchDemoAd() {
-    if (screen !== "results" || run.settled || run.balance <= 0 || run.multiplier !== 1 || adTimer) return;
+    if (screen !== "results" || run.demo || run.settled || run.balance <= 0 || run.multiplier !== 1 || adTimer) return;
     const started = performance.now();
     const bar = byId("ad-progress");
     const remaining = byId("ad-remaining");
@@ -685,7 +721,7 @@
   }
 
   function settle() {
-    if (screen !== "results" || run.settled || adDialog.open) return;
+    if (screen !== "results" || run.demo || run.settled || adDialog.open) return;
     const result = progress.settle({
       id: run.id, mapId: scene.map.id, balance: run.balance, reachedBottom: run.reachedBottom,
     }, run.multiplier);
@@ -703,7 +739,8 @@
 
   function frame(now) {
     renderRequest = 0;
-    const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.034) : 0;
+    const elapsed = lastFrame ? now - lastFrame : 0;
+    const dt = Math.min(elapsed / 1000, 0.034);
     lastFrame = now;
     const gamepad = navigator.getGamepads?.()[0];
     const castPressed = Boolean(gamepad?.buttons[0]?.pressed);
@@ -720,6 +757,15 @@
       else if (scene.phase === "shoot") shootout(dt);
       if (scene.phase === "descend" || scene.phase === "reel") updateCatch();
       if (screen === "hud") syncHud();
+    }
+    if (scene.debug && screen === "hud") {
+      if (elapsed > 0) debugFrameMs = debugFrameMs ? debugFrameMs * 0.9 + elapsed * 0.1 : elapsed;
+      if (now >= nextDebugUpdate) {
+        const fps = debugFrameMs ? `${Math.round(1000 / debugFrameMs)} FPS` : "Measuring FPS";
+        const hook = scene.hookVisible ? ` · Hook X ${scene.hookX.toFixed(1)} m` : "";
+        byId("debug-status").textContent = `Hitboxes · ${fps}${hook}`;
+        nextDebugUpdate = now + 250;
+      }
     }
     view.draw(scene);
     if (screen === "hud" || screen === "harbor") scheduleFrame();
@@ -787,8 +833,13 @@
     if (run) run.laserHeld = false;
   });
 
-  byId("select-map").addEventListener("click", showMaps);
+  byId("select-map").addEventListener("click", () => showMaps());
+  byId("start-demo").addEventListener("click", () => showMaps(true));
   byId("dive").addEventListener("click", startRun);
+  byId("demo-reel").addEventListener("click", () => {
+    if (screen === "hud" && run.demo && scene.phase === "descend" && run.count > 0) beginReel("Demo catch");
+  });
+  byId("exit-demo").addEventListener("click", showHarbor);
   byId("open-shop").addEventListener("click", () => { shopTab = "hook"; showShop(); });
   byId("open-purchase").addEventListener("click", openDemoPurchase);
   byId("confirm-purchase").addEventListener("click", confirmDemoPurchase);
@@ -801,6 +852,13 @@
   byId("settle").addEventListener("click", settle);
   byId("next-run").addEventListener("click", showHarbor);
   byId("lesson-next").addEventListener("click", finishLesson);
+  byId("debug").addEventListener("click", (event) => {
+    scene.debug = !scene.debug;
+    event.currentTarget.setAttribute("aria-pressed", String(scene.debug));
+    byId("debug-status").hidden = !scene.debug;
+    nextDebugUpdate = 0;
+    debugFrameMs = 0;
+  });
   byId("sound").addEventListener("click", () => {
     muted = !muted;
     try { localStorage.setItem("fishapocalypse-audio-muted", String(muted)); } catch {}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#081c31">
+  <meta name="theme-color" content="#ffe4ab">
   <meta name="description" content="Dive for fish, reel them in, and blast your catch in Fishapocalypse.">
   <title>Fishapocalypse</title>
   <link rel="icon" href="media/hook.webp" type="image/webp">
@@ -19,22 +19,27 @@
     <header class="topbar">
       <button id="sound" class="sound" type="button" aria-pressed="false" title="Toggle sound">Sound on</button>
       <div class="wallet" aria-label="Fish Bucks in your wallet"><span class="coin" aria-hidden="true">F</span><span id="wallet">0 FB</span></div>
+      <button id="debug" class="debug" type="button" aria-pressed="false" title="Toggle gameplay diagnostics">Debug</button>
     </header>
 
     <section id="harbor" class="screen" aria-label="Harbor">
-      <picture class="logo"><img src="media/logo.webp" alt="Fishapocalypse" width="540" height="372"></picture>
+      <picture class="logo"><img src="media/logo.webp" alt="Fishapocalypse" width="720" height="293"></picture>
       <div class="dock-panel">
         <div class="section-label">Equip a weapon</div>
         <div id="weapons" class="weapons" aria-label="Weapons"></div>
-        <button id="select-map" type="button" class="button primary">Select map</button>
-        <button id="open-shop" type="button" class="button secondary">Harbor Shop</button>
+        <button id="select-map" type="button" class="button primary">Choose level</button>
+        <div class="harbor-actions">
+          <button id="start-demo" type="button" class="button secondary">Demo mode</button>
+          <button id="open-shop" type="button" class="button secondary">Harbor Shop</button>
+        </div>
         <p class="controls">Drag or use A / D to steer · Tap or click to shoot</p>
       </div>
     </section>
 
     <section id="maps" class="screen menu-screen" aria-labelledby="maps-title" hidden>
       <div class="menu">
-        <div class="menu-header"><h1 id="maps-title">Select map</h1><button type="button" class="back" data-back>Back</button></div>
+        <div class="menu-header"><h1 id="maps-title">Choose level</h1><button type="button" class="back" data-back>Back</button></div>
+        <p id="demo-info" class="controls" hidden>Practice any level in a session separate from your save.</p>
         <div id="map-list" class="map-list"></div>
         <button id="dive" type="button" class="button primary">Play</button>
       </div>
@@ -56,9 +61,14 @@
         <div class="stat"><span id="catch-label">Catch</span><strong id="catch">0 / 30</strong></div>
         <div class="stat"><span>Run earnings</span><strong id="earnings">0 FB</strong></div>
       </div>
+      <div id="debug-status" class="debug-status" hidden></div>
       <div class="hud-bottom">
         <div id="phase" class="phase"></div>
         <p id="hint"></p>
+        <div id="demo-actions" class="demo-actions" hidden>
+          <button id="demo-reel" class="back" type="button" disabled>Reel in</button>
+          <button id="exit-demo" class="back" type="button">Exit demo</button>
+        </div>
       </div>
     </section>
 
@@ -77,7 +87,7 @@
           <div><dt>Fish shot</dt><dd id="result-shot"></dd></div>
           <div><dt>Fish rewards</dt><dd id="result-rewards"></dd></div>
           <div><dt>Hazard penalties</dt><dd id="result-penalties"></dd></div>
-          <div class="payout"><dt>Payout</dt><dd id="result-payout"></dd></div>
+          <div id="result-payout-row" class="payout"><dt>Payout</dt><dd id="result-payout"></dd></div>
         </dl>
         <button id="settle" type="button" class="button primary">Settle payout</button>
         <button id="watch-ad" type="button" class="button secondary" hidden>Watch demo ad · 2× payout</button>
