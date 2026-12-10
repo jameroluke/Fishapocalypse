@@ -211,6 +211,7 @@
 
   function showMaps() {
     if (!progress.isMapUnlocked(selectedMap.id)) selectedMap = progress.maps[0];
+    const { reelDistance } = progress.stats();
     const cards = progress.maps.map((map, index) => {
       const available = progress.isMapUnlocked(map.id);
       const card = button("map", "", () => {
@@ -234,6 +235,10 @@
         const requirement = document.createElement("small");
         requirement.textContent = `Complete ${progress.maps[index - 1].name}`;
         details.append(requirement);
+      } else if (reelDistance < map.depth) {
+        const range = document.createElement("small");
+        range.textContent = `Reel reaches ${reelDistance} m · Upgrade in shop`;
+        details.append(range);
       } else if (map.maxDepthBonus > 0) {
         const bonus = document.createElement("small");
         bonus.textContent = `Up to ${fb(map.maxDepthBonus)} depth bonus`;
@@ -329,7 +334,7 @@
 
   function planEncounters() {
     const encounters = [];
-    const maxDepth = scene.map.depth;
+    const maxDepth = run.depthLimit;
     for (let d = 1.5; d < maxDepth; d += rand(1.25, 2.25)) {
       encounters.push(makeFish(...pick(fish), d));
     }
@@ -363,9 +368,11 @@
   function startRun() {
     if (screen !== "maps" || !progress.isMapUnlocked(selectedMap.id)) return;
     enableSound();
+    const stats = progress.stats();
     run = {
       id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
-      stats: progress.stats(), weapon: progress.weapon, caught: [], count: 0, trash: 0, shot: 0,
+      stats, depthLimit: Math.min(stats.reelDistance, selectedMap.depth),
+      weapon: progress.weapon, caught: [], count: 0, trash: 0, shot: 0,
       balance: 0, rewards: 0, penalties: 0, deepest: 0, reachedBottom: false,
       reload: 0, nextShot: 0, seconds: 0, obstacleSide: Math.random() < 0.5 ? -1 : 1,
       settled: false, multiplier: 1,
@@ -461,7 +468,7 @@
       : Number(keys.has("ArrowRight") || keys.has("KeyD")) - Number(keys.has("ArrowLeft") || keys.has("KeyA")) ||
         ((Math.abs(gamepad?.axes[0] || 0) > 0.17) ? gamepad.axes[0] : 0);
     scene.hookX = clamp(scene.hookX + dt * steerSpeed * steering, -steerLimit, steerLimit);
-    scene.depth = Math.min(scene.map.depth, scene.depth + dt * lineSpeed);
+    scene.depth = Math.min(run.depthLimit, scene.depth + dt * lineSpeed);
     run.deepest = scene.depth;
     scene.camera += (Math.max(harborCamera, scene.depth + 1.5) - scene.camera) * (1 - Math.exp(-dt / 0.12));
     moveFish(dt);
@@ -485,9 +492,9 @@
       else run.trash++;
       play(item.kind === "fish" ? "catch" : "hazard");
     }
-    if (scene.depth === scene.map.depth) {
-      run.reachedBottom = true;
-      beginReel("Bottom reached");
+    if (scene.depth === run.depthLimit) {
+      run.reachedBottom = run.depthLimit === scene.map.depth;
+      beginReel(run.reachedBottom ? "Bottom reached" : "Reel limit reached");
     }
   }
 
@@ -662,7 +669,7 @@
     const values = {
       "depth-label": shooting ? "Target altitude" : "Depth",
       depth: shooting ? (scene.target ? `${(-scene.target.d).toFixed(1)} m` : "—") :
-        `${Math.floor(scene.depth)} / ${scene.map.depth} m`,
+        `${Math.floor(scene.depth)} / ${run.depthLimit} m`,
       "catch-label": shooting ? "Fish left" : "Catch",
       catch: shooting ? String(count) : `${count} / ${run.stats.capacity}`,
       earnings: fb(run.balance),
@@ -670,7 +677,7 @@
         run.reload > 0 ? "Reloading…" : run.seconds < run.nextShot ? "Cycling…" : `${run.ammo} / ${run.stats.ammo}`}` :
         reeling ? "Reeling in" : "Descending",
       hint: shooting ? (run.weapon === "laser" ? "Hold to fire · Avoid trash" : "Shoot fish · Avoid trash") :
-        reeling ? run.reelReason : run.count >= run.stats.capacity ? "Hook full · Keep diving to reach the bottom" :
+        reeling ? run.reelReason : run.count >= run.stats.capacity ? "Hook full · Reel in or keep diving" :
         run.trash ? `${run.trash} trash caught · Steer around debris` : "Drag or use A / D to steer",
     };
     for (const [id, value] of Object.entries(values)) {
@@ -695,9 +702,10 @@
     run.balance += depthBonus;
     const nextMap = progress.maps.find((map) => map.requires === scene.map.id && !progress.isMapUnlocked(map.id));
     if (run.reachedBottom) progress.completeMap(scene.map.id);
+    const reachedReelLimit = run.deepest === run.depthLimit && run.depthLimit < scene.map.depth;
     byId("result-map").textContent = run.reachedBottom
       ? `${scene.map.name} completed${nextMap ? ` · ${nextMap.name} unlocked` : ""}`
-      : `${scene.map.name} · ${Math.floor(run.deepest)} / ${scene.map.depth} m`;
+      : `${scene.map.name} · ${Math.floor(run.deepest)} / ${scene.map.depth} m${reachedReelLimit ? " · Upgrade Reel Distance in the Harbor Shop" : ""}`;
     byId("result-caught").textContent = run.count;
     byId("result-shot").textContent = run.shot;
     byId("result-rewards").textContent = fb(run.rewards);

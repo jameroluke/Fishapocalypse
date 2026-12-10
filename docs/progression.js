@@ -31,6 +31,7 @@
 
   const categories = {
     hook: [
+      { id: "reel_distance", label: "Reel Distance", unit: "m", values: [100, 150, 200, 250, 300], prices: [0, 400, 800, 1400, 2200] },
       { id: "hook_capacity", label: "Hook Capacity", unit: "", values: [30, 35, 40, 45, 50], prices: [0, 350, 750, 1300, 2200] }
     ],
     pistol: [
@@ -87,15 +88,16 @@
       // The game can start with defaults when the saved data is damaged.
     }
     let wallet = Number.isInteger(save?.wallet) && save.wallet >= 0 && save.wallet <= maxWallet ? save.wallet : 0;
-    if (Object.hasOwn(save?.tiers ?? {}, "line_depth")) {
-      const { line_depth: retiredTier, ...tiers } = save.tiers;
+    let savedTiers = save?.tiers;
+    let migrate = false;
+    if (Object.hasOwn(savedTiers ?? {}, "line_depth")) {
+      const { line_depth: retiredTier, ...remainingTiers } = savedTiers;
       if (Number.isInteger(retiredTier) && retiredTier > 0 && retiredTier <= retiredLineDepthPrices.length) {
         const refund = retiredLineDepthPrices.slice(0, retiredTier).reduce((total, price) => total + price, 0);
         wallet = Math.min(maxWallet, wallet + refund);
       }
-      save = { ...save, wallet, tiers };
-      // Store the refund and the removed tier together so reloading cannot issue another refund.
-      writeSave(save, snapshot);
+      savedTiers = remainingTiers;
+      migrate = true;
     }
     const unlocked = ["pistol"];
     for (const weapon of ["shotgun", "laser"]) {
@@ -107,15 +109,25 @@
     for (const [tab, entries] of Object.entries(categories)) {
       if (tab !== "hook" && !unlocked.includes(tab)) continue;
       for (const { id, values } of entries) {
-        const tier = save?.tiers?.[id];
+        const tier = savedTiers?.[id];
         if (Number.isInteger(tier) && tier > 0 && tier < values.length) tiers[id] = tier;
       }
     }
+    const completed = Array.isArray(save?.completedMaps) ? maps.filter(map => save.completedMaps.includes(map.id)) : [];
+    const deepestCompleted = completed.reduce((depth, map) => Math.max(depth, map.depth), 0);
+    const requiredTier = upgrades.get("reel_distance").values.findIndex(distance => distance >= deepestCompleted);
+    if (requiredTier > (tiers.reel_distance ?? 0)) {
+      tiers.reel_distance = requiredTier;
+      savedTiers = { ...savedTiers, reel_distance: requiredTier };
+      migrate = true;
+    }
+    // Store the earned range and any retired-tier refund in the same save.
+    if (migrate) writeSave({ ...save, wallet, tiers: savedTiers }, snapshot);
     return {
       wallet, unlocked, tiers,
       weapon: unlocked.includes(save?.weapon) ? save.weapon : "pistol",
       allMapsUnlocked: save?.allMapsUnlocked === true,
-      completedMaps: maps.filter(map => Array.isArray(save?.completedMaps) && save.completedMaps.includes(map.id)).map(map => map.id),
+      completedMaps: completed.map(map => map.id),
       tutorial: tutorialSteps.filter(step => Array.isArray(save?.tutorial) && save.tutorial.includes(step)),
       lastSettledRun: typeof save?.lastSettledRun === "string" ? save.lastSettledRun : ""
     };
@@ -169,7 +181,7 @@
   }
 
   function stats(weapon = state.weapon) {
-    const hook = { capacity: effect("hook_capacity") };
+    const hook = { reelDistance: effect("reel_distance"), capacity: effect("hook_capacity") };
     if (weapon === "shotgun") {
       const radius = effect("shotgun_spread");
       return { ...hook, damage: effect("shotgun_damage"), reload: effect("shotgun_reload"),
