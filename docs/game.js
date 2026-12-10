@@ -14,7 +14,11 @@
   const hookRadius = 0.34;
   const fishSize = 1.35;
   const obstacleSize = 1.3;
+  const shotgunTargetsPerShell = 4;
+  const depthBonusCurve = 1.5;
+  const maxBonusPerEarnedBuck = 5;
   const demoAdSeconds = 3;
+  const debugGrant = 1000;
   const gravity = 9.81 * 0.45;
   const harborCamera = -3.3;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -22,6 +26,7 @@
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   const ease = (t) => t * t * (3 - 2 * t);
   const fb = (value) => `${value.toLocaleString()} FB`;
+  const debugDialog = byId("debug-menu");
   const adDialog = byId("demo-ad");
   const purchaseDialog = byId("demo-purchase");
 
@@ -55,7 +60,7 @@
     shoot: "ShootoutFish", hazard: "ShootoutHazard",
   };
   const scene = {
-    phase: "harbor", time: 0, depth: 0, maxDepth: 100, camera: harborCamera, hookX: 0, hookRadius,
+    phase: "harbor", time: 0, depth: 0, camera: harborCamera, hookX: 0, hookRadius,
     hookVisible: false, encounters: [], effects: [], aim: null, target: null, highlight: null, debug: false,
     map: progress.maps[0],
   };
@@ -65,7 +70,6 @@
   let pointerId = null;
   let screen = "harbor";
   let selectedMap = progress.maps[0];
-  let demoMode = false;
   let shopTab = "hook";
   let run = null;
   let lesson = null;
@@ -143,7 +147,7 @@
     byId("wallet").textContent = fb(progress.wallet);
     if (name !== "hud") canvas.style.cursor = "";
     // Hidden screens can leave focus on the body. Give keyboard players a usable starting point.
-    if (name !== "hud" && document.activeElement !== document.body) {
+    if (name !== "hud" && !debugDialog.open && document.activeElement !== document.body) {
       byId(name).querySelector("button:not([disabled])")?.focus({ preventScroll: true });
     }
   }
@@ -157,11 +161,17 @@
     return element;
   }
 
-  function showHarbor() {
+  function clearControls() {
     if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
     pointerId = null;
     pointer = null;
     keys.clear();
+    if (run) run.laserHeld = false;
+  }
+
+  function showHarbor() {
+    clearControls();
+    dismissLesson();
     run = null;
     scene.phase = "harbor";
     scene.camera = harborCamera;
@@ -199,14 +209,10 @@
     scheduleFrame();
   }
 
-  function showMaps(demo = false) {
-    demoMode = demo;
-    if (!demo && !progress.isMapUnlocked(selectedMap.id)) selectedMap = progress.maps[0];
-    byId("maps-title").textContent = demo ? "Demo mode" : "Choose level";
-    byId("demo-info").hidden = !demo;
-    byId("dive").textContent = demo ? "Start demo" : "Play";
+  function showMaps() {
+    if (!progress.isMapUnlocked(selectedMap.id)) selectedMap = progress.maps[0];
     const cards = progress.maps.map((map, index) => {
-      const available = demo || progress.isMapUnlocked(map.id);
+      const available = progress.isMapUnlocked(map.id);
       const card = button("map", "", () => {
         selectedMap = map;
         for (const item of byId("map-list").children) {
@@ -228,9 +234,13 @@
         const requirement = document.createElement("small");
         requirement.textContent = `Complete ${progress.maps[index - 1].name}`;
         details.append(requirement);
+      } else if (map.maxDepthBonus > 0) {
+        const bonus = document.createElement("small");
+        bonus.textContent = `Up to ${fb(map.maxDepthBonus)} depth bonus`;
+        details.append(bonus);
       }
       card.append(logo, details);
-      if (!demo && (!available || progress.isMapCompleted(map.id))) {
+      if (!available || progress.isMapCompleted(map.id)) {
         const badge = document.createElement("span");
         badge.className = "badge";
         badge.textContent = available ? "Completed" : "Locked";
@@ -305,7 +315,8 @@
 
   function makeFish(sprite, reward, speed, d) {
     const medium = reward >= 50;
-    const maxHp = Math.ceil(scene.map.healthMultiplier);
+    const { small, medium: mediumHp, premium } = scene.map.fishHealth;
+    const maxHp = reward >= 100 ? premium : medium ? mediumHp : small;
     const width = (medium ? 1.77 : 1.38) * fishSize;
     const xLimit = worldEdge - width / 2 - 0.24;
     return {
@@ -318,20 +329,15 @@
 
   function planEncounters() {
     const encounters = [];
-    for (let d = 1.5; d < scene.maxDepth; d += rand(1.25, 2.25)) {
+    const maxDepth = scene.map.depth;
+    for (let d = 1.5; d < maxDepth; d += rand(1.25, 2.25)) {
       encounters.push(makeFish(...pick(fish), d));
     }
-    if (run.demo) {
-      // Give a first-time demo player an immediate chance to try the shootout.
-      encounters[0].x = 0;
-      encounters[0].speed = 0;
-    }
-
     // Leave a clear start and end, and space each obstacle into a separate depth slot.
-    for (let start = 0; start < scene.maxDepth; start += 100) {
-      const segmentEnd = Math.min(start + 100, scene.maxDepth);
+    for (let start = 0; start < maxDepth; start += 100) {
+      const segmentEnd = Math.min(start + 100, maxDepth);
       const first = Math.max(start, 8);
-      const last = Math.min(segmentEnd, scene.maxDepth - 5);
+      const last = Math.min(segmentEnd, maxDepth - 5);
       const quota = Math.ceil((segmentEnd - start) * scene.map.obstaclesPer100 / 100);
       const slot = (last - first) / quota;
       if (slot < 1) continue;
@@ -355,28 +361,26 @@
   }
 
   function startRun() {
-    if (screen !== "maps" || (!demoMode && !progress.isMapUnlocked(selectedMap.id))) return;
+    if (screen !== "maps" || !progress.isMapUnlocked(selectedMap.id)) return;
     enableSound();
     run = {
       id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
       stats: progress.stats(), weapon: progress.weapon, caught: [], count: 0, trash: 0, shot: 0,
       balance: 0, rewards: 0, penalties: 0, deepest: 0, reachedBottom: false,
       reload: 0, nextShot: 0, seconds: 0, obstacleSide: Math.random() < 0.5 ? -1 : 1,
-      settled: false, multiplier: 1, demo: demoMode,
+      settled: false, multiplier: 1,
     };
     scene.phase = "descend";
     scene.depth = 0;
     scene.hookX = 0;
     scene.hookVisible = true;
     scene.map = selectedMap;
-    scene.maxDepth = Math.min(run.stats.maxDepth, scene.map.depth);
     scene.encounters = planEncounters();
     scene.effects = [];
     scene.camera = harborCamera;
     scene.target = null;
     scene.highlight = null;
     scene.aim = null;
-    byId("demo-actions").hidden = !run.demo;
     byId("debug-status").hidden = !scene.debug;
     debugFrameMs = 0;
     nextDebugUpdate = 0;
@@ -417,7 +421,6 @@
     byId("lesson-next").hidden = id === "shoot";
     panel.hidden = false;
     byId("sound").disabled = true;
-    byId("debug").disabled = true;
     if (id !== "shoot") byId("lesson-next").focus({ preventScroll: true });
   }
 
@@ -428,11 +431,15 @@
   function finishLesson() {
     if (!lesson) return;
     progress.completeTutorial(tutorialSteps[lesson]);
+    dismissLesson();
+  }
+
+  function dismissLesson() {
+    if (!lesson) return;
     lesson = null;
     scene.highlight = null;
     byId("lesson").hidden = true;
     byId("sound").disabled = false;
-    byId("debug").disabled = false;
     if (document.activeElement === byId("lesson-next")) document.activeElement.blur();
   }
 
@@ -454,11 +461,11 @@
       : Number(keys.has("ArrowRight") || keys.has("KeyD")) - Number(keys.has("ArrowLeft") || keys.has("KeyA")) ||
         ((Math.abs(gamepad?.axes[0] || 0) > 0.17) ? gamepad.axes[0] : 0);
     scene.hookX = clamp(scene.hookX + dt * steerSpeed * steering, -steerLimit, steerLimit);
-    scene.depth = Math.min(scene.maxDepth, scene.depth + dt * lineSpeed);
+    scene.depth = Math.min(scene.map.depth, scene.depth + dt * lineSpeed);
     run.deepest = scene.depth;
     scene.camera += (Math.max(harborCamera, scene.depth + 1.5) - scene.camera) * (1 - Math.exp(-dt / 0.12));
     moveFish(dt);
-    if (!run.demo && !progress.tutorialSeen) {
+    if (!progress.tutorialSeen) {
       for (const [kind, id] of [["fish", "catch"], ["trash", "trash"], ["obstacle", "obstacle"]]) {
         if (lessonSeen(id)) continue;
         const item = scene.encounters.find((entry) => entry.kind === kind && entry.state === "swim" &&
@@ -471,16 +478,16 @@
       if (item.state !== "swim" || Math.abs(scene.depth - item.d) > Math.max(item.hitX, item.hitY) + hookRadius ||
           !near(item, scene.hookX, scene.depth, hookRadius)) continue;
       if (item.kind === "obstacle") { beginReel("Line damaged"); return; }
+      if (item.kind === "fish" && run.count >= run.stats.capacity) continue;
       item.state = "caught";
       run.caught.push(item);
       if (item.kind === "fish") run.count++;
       else run.trash++;
       play(item.kind === "fish" ? "catch" : "hazard");
-      if (run.count >= run.stats.capacity) { beginReel("Hook full"); return; }
     }
-    if (scene.depth >= scene.maxDepth) {
-      run.reachedBottom = scene.maxDepth >= scene.map.depth;
-      beginReel(run.reachedBottom ? "Bottom reached" : "Line fully extended");
+    if (scene.depth === scene.map.depth) {
+      run.reachedBottom = true;
+      beginReel("Bottom reached");
     }
   }
 
@@ -559,9 +566,10 @@
 
   function fire(position, guided = null) {
     if (scene.phase !== "shoot" || run.finishIn != null || run.reload > 0 || run.seconds < run.nextShot) return false;
-    const laser = run.weapon === "laser";
-    if (laser) run.nextShot = run.seconds + run.stats.interval;
-    else if (--run.ammo === 0) run.reload = run.stats.reload;
+    // The next shootout frame may not have processed the final fish yet.
+    if (!scene.encounters.some((item) => item.kind === "fish" && item.state === "airborne")) return false;
+    if (run.stats.interval > 0) run.nextShot = run.seconds + run.stats.interval;
+    if (run.weapon !== "laser" && --run.ammo === 0) run.reload = run.stats.reload;
     play(run.weapon);
     const d = guided ? guided.d : worldDepth(position);
     const x = guided ? guided.x : position.x;
@@ -570,11 +578,14 @@
     const tolerance = run.weapon === "pistol" && position.touch ? 0.44 : run.stats.radius;
     const targets = scene.encounters.filter((item) => item.state === "airborne" &&
       item.d < 0 && near(item, x, d, tolerance));
+    const nearestFirst = (a, b) => Math.hypot(a.x - x, a.d - d) - Math.hypot(b.x - x, b.d - d);
     if (run.weapon === "pistol") {
-      const target = targets.sort((a, b) => Math.hypot(a.x - x, a.d - d) - Math.hypot(b.x - x, b.d - d))[0];
+      const target = targets.sort(nearestFirst)[0];
       if (target) hit(target);
     } else {
-      targets.sort((a, b) => Number(b.kind === "trash") - Number(a.kind === "trash")).forEach(hit);
+      const hits = run.weapon === "shotgun" ? targets.sort(nearestFirst).slice(0, shotgunTargetsPerShell) : targets;
+      // Apply rewards before penalties so the zero floor applies to the whole shot.
+      hits.sort((a, b) => Number(a.kind === "trash") - Number(b.kind === "trash")).forEach(hit);
     }
     return true;
   }
@@ -625,7 +636,7 @@
       x: pointer.x, d: worldDepth(pointer), radius: run.stats.radius, laser: run.laserHeld,
     } : null;
 
-    if (closest && run.launchElapsed >= 0.22 && !run.demo && !progress.tutorialSeen) {
+    if (closest && run.launchElapsed >= 0.22 && !progress.tutorialSeen) {
       const trash = scene.encounters.find((item) => item.kind === "trash" && item.state === "airborne" &&
         item.d < 0 && Math.abs(item.d - scene.camera) < 7);
       if (trash && !lessonSeen("hazard")) { showLesson("hazard", trash); return; }
@@ -637,22 +648,22 @@
   function syncHud() {
     const shooting = scene.phase === "shoot";
     const reeling = scene.phase === "reel";
-    if (run.demo) byId("demo-reel").disabled = scene.phase !== "descend" || run.count === 0;
     const count = shooting
       ? scene.encounters.filter((item) => item.kind === "fish" && item.state === "airborne").length
       : run.count;
     const values = {
       "depth-label": shooting ? "Target altitude" : "Depth",
       depth: shooting ? (scene.target ? `${(-scene.target.d).toFixed(1)} m` : "—") :
-        `${Math.floor(scene.depth)} / ${scene.maxDepth} m`,
+        `${Math.floor(scene.depth)} / ${scene.map.depth} m`,
       "catch-label": shooting ? "Fish left" : "Catch",
       catch: shooting ? String(count) : `${count} / ${run.stats.capacity}`,
       earnings: fb(run.balance),
       phase: shooting ? `${weapons[run.weapon]} · ${run.weapon === "laser" ? "Unlimited" :
-        run.reload > 0 ? "Reloading…" : `${run.ammo} / ${run.stats.ammo}`}` :
+        run.reload > 0 ? "Reloading…" : run.seconds < run.nextShot ? "Cycling…" : `${run.ammo} / ${run.stats.ammo}`}` :
         reeling ? "Reeling in" : "Descending",
       hint: shooting ? (run.weapon === "laser" ? "Hold to fire · Avoid trash" : "Shoot fish · Avoid trash") :
-        reeling ? run.reelReason : run.trash ? `${run.trash} trash caught · Steer around debris` : "Drag or use A / D to steer",
+        reeling ? run.reelReason : run.count >= run.stats.capacity ? "Hook full · Keep diving to reach the bottom" :
+        run.trash ? `${run.trash} trash caught · Steer around debris` : "Drag or use A / D to steer",
     };
     for (const [id, value] of Object.entries(values)) {
       const label = byId(id);
@@ -668,34 +679,38 @@
     scene.effects = [];
     scene.target = null;
     scene.aim = null;
-    if (run.reachedBottom && !run.demo) progress.completeMap(scene.map.id);
-    const nextMap = progress.maps.find((map) => map.requires === scene.map.id);
-    byId("results-title").textContent = run.demo ? "Demo results" : "Run results";
+    const depthFraction = clamp(run.deepest / scene.map.depth, 0, 1);
+    const depthBonus = Math.min(
+      Math.floor(scene.map.maxDepthBonus * depthFraction ** depthBonusCurve),
+      run.balance * maxBonusPerEarnedBuck,
+    );
+    run.balance += depthBonus;
+    const nextMap = progress.maps.find((map) => map.requires === scene.map.id && !progress.isMapUnlocked(map.id));
+    if (run.reachedBottom) progress.completeMap(scene.map.id);
     byId("result-map").textContent = run.reachedBottom
-      ? `${scene.map.name} completed${nextMap && !run.demo ? ` · ${nextMap.name} unlocked` : ""}`
+      ? `${scene.map.name} completed${nextMap ? ` · ${nextMap.name} unlocked` : ""}`
       : `${scene.map.name} · ${Math.floor(run.deepest)} / ${scene.map.depth} m`;
     byId("result-caught").textContent = run.count;
     byId("result-shot").textContent = run.shot;
     byId("result-rewards").textContent = fb(run.rewards);
     byId("result-penalties").textContent = `−${fb(run.penalties)}`;
+    byId("result-depth-bonus-row").hidden = depthBonus === 0;
+    byId("result-depth-bonus").textContent = fb(depthBonus);
     byId("result-payout").textContent = fb(run.balance);
-    byId("result-payout-row").hidden = run.demo;
     byId("result-message").textContent = "";
-    byId("watch-ad").hidden = run.demo || run.balance <= 0;
+    byId("watch-ad").hidden = run.balance <= 0;
     byId("watch-ad").disabled = false;
     byId("watch-ad").textContent = "Watch demo ad · 2× payout";
     byId("settle").textContent = "Settle payout";
     byId("settle").disabled = false;
-    byId("settle").hidden = run.demo;
-    byId("next-run").textContent = run.demo ? "Back to harbor" : "Next run";
-    byId("next-run").disabled = !run.demo;
+    byId("next-run").disabled = true;
     show("results");
-    byId(run.demo ? "next-run" : "settle").focus({ preventScroll: true });
+    byId("settle").focus({ preventScroll: true });
     play("results");
   }
 
   function watchDemoAd() {
-    if (screen !== "results" || run.demo || run.settled || run.balance <= 0 || run.multiplier !== 1 || adTimer) return;
+    if (screen !== "results" || run.settled || run.balance <= 0 || run.multiplier !== 1 || adTimer) return;
     const started = performance.now();
     const bar = byId("ad-progress");
     const remaining = byId("ad-remaining");
@@ -721,7 +736,7 @@
   }
 
   function settle() {
-    if (screen !== "results" || run.demo || run.settled || adDialog.open) return;
+    if (screen !== "results" || run.settled || adDialog.open) return;
     const result = progress.settle({
       id: run.id, mapId: scene.map.id, balance: run.balance, reachedBottom: run.reachedBottom,
     }, run.multiplier);
@@ -737,6 +752,31 @@
     if (run.balance > 0) play("coins");
   }
 
+  function showDebugReset(confirming) {
+    byId("debug-title").textContent = confirming ? "Reset progress?" : "Debug options";
+    byId("debug-options").hidden = confirming;
+    byId("debug-confirm").hidden = !confirming;
+    byId("debug-reset-run").hidden = !run || run.settled;
+    byId("debug-message").textContent = "";
+  }
+
+  function openDebug() {
+    if (debugDialog.open || adDialog.open || purchaseDialog.open) return;
+    clearControls();
+    scene.aim = null;
+    canvas.style.cursor = "";
+    showDebugReset(false);
+    debugDialog.showModal();
+  }
+
+  function refreshDebugProgress(message) {
+    if (screen === "harbor") showHarbor();
+    else if (screen === "maps") showMaps();
+    else if (screen === "shop") showShop();
+    else byId("wallet").textContent = fb(progress.wallet);
+    byId("debug-message").textContent = message;
+  }
+
   function frame(now) {
     renderRequest = 0;
     const elapsed = lastFrame ? now - lastFrame : 0;
@@ -744,10 +784,10 @@
     lastFrame = now;
     const gamepad = navigator.getGamepads?.()[0];
     const castPressed = Boolean(gamepad?.buttons[0]?.pressed);
-    if (screen === "harbor" && castPressed && !gamepadCast) showMaps();
+    if (screen === "harbor" && !debugDialog.open && castPressed && !gamepadCast) showMaps();
     gamepadCast = castPressed;
 
-    if (screen === "hud" && !lesson) {
+    if (screen === "hud" && !lesson && !debugDialog.open) {
       run.seconds += dt;
       scene.time += dt;
       for (const effect of scene.effects) effect.age += dt;
@@ -786,7 +826,7 @@
   }
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (screen !== "hud" || pointerId !== null || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (screen !== "hud" || debugDialog.open || pointerId !== null || (event.pointerType === "mouse" && event.button !== 0)) return;
     pointer = canvasPoint(event);
     if (lesson) {
       const item = scene.highlight;
@@ -815,6 +855,7 @@
 
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(event, releasePointer);
   window.addEventListener("keydown", (event) => {
+    if (debugDialog.open) return;
     if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD"].includes(event.code) && screen === "hud") {
       event.preventDefault();
       keys.add(event.code);
@@ -826,20 +867,10 @@
     }
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
-  window.addEventListener("blur", () => {
-    keys.clear();
-    pointerId = null;
-    pointer = null;
-    if (run) run.laserHeld = false;
-  });
+  window.addEventListener("blur", clearControls);
 
-  byId("select-map").addEventListener("click", () => showMaps());
-  byId("start-demo").addEventListener("click", () => showMaps(true));
+  byId("select-map").addEventListener("click", showMaps);
   byId("dive").addEventListener("click", startRun);
-  byId("demo-reel").addEventListener("click", () => {
-    if (screen === "hud" && run.demo && scene.phase === "descend" && run.count > 0) beginReel("Demo catch");
-  });
-  byId("exit-demo").addEventListener("click", showHarbor);
   byId("open-shop").addEventListener("click", () => { shopTab = "hook"; showShop(); });
   byId("open-purchase").addEventListener("click", openDemoPurchase);
   byId("confirm-purchase").addEventListener("click", confirmDemoPurchase);
@@ -852,12 +883,47 @@
   byId("settle").addEventListener("click", settle);
   byId("next-run").addEventListener("click", showHarbor);
   byId("lesson-next").addEventListener("click", finishLesson);
-  byId("debug").addEventListener("click", (event) => {
+  byId("debug").addEventListener("click", openDebug);
+  byId("debug-unlock-maps").addEventListener("click", () => {
+    progress.unlockAllMaps();
+    refreshDebugProgress("All maps unlocked.");
+  });
+  byId("debug-give-coins").addEventListener("click", () => {
+    const result = progress.grantBucks(debugGrant);
+    refreshDebugProgress(result.ok ? `Added ${fb(debugGrant)} to your wallet.` : result.message);
+  });
+  byId("debug-unlock-upgrades").addEventListener("click", () => {
+    progress.unlockAllUpgrades();
+    refreshDebugProgress(screen === "hud" ? "All weapons and upgrades available on your next run." : "All weapons and upgrades unlocked.");
+  });
+  byId("debug-skip-tutorial").addEventListener("click", () => {
+    progress.completeTutorial();
+    dismissLesson();
+    byId("debug-message").textContent = "Tutorial skipped.";
+  });
+  byId("debug-diagnostics").addEventListener("click", (event) => {
     scene.debug = !scene.debug;
     event.currentTarget.setAttribute("aria-pressed", String(scene.debug));
+    byId("debug").dataset.diagnostics = String(scene.debug);
     byId("debug-status").hidden = !scene.debug;
     nextDebugUpdate = 0;
     debugFrameMs = 0;
+  });
+  byId("debug-reset").addEventListener("click", () => {
+    showDebugReset(true);
+    byId("debug-cancel-reset").focus();
+  });
+  byId("debug-cancel-reset").addEventListener("click", () => {
+    showDebugReset(false);
+    byId("debug-reset").focus();
+  });
+  byId("debug-confirm-reset").addEventListener("click", () => {
+    progress.resetProgress();
+    selectedMap = progress.maps[0];
+    showHarbor();
+    showDebugReset(false);
+    byId("debug-message").textContent = "Progress reset.";
+    byId("debug-close").focus();
   });
   byId("sound").addEventListener("click", () => {
     muted = !muted;

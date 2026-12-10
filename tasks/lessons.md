@@ -22,3 +22,5 @@
 - In the browser port, resize encounters at their shared world dimensions so the Canvas art, collision bounds, spawn clearance, and tutorial highlights stay aligned. Verify an avoidable route at the deepest map and inspect the result at phone size.
 - When replacing browser fish or hazard art, decode the exported WebP to verify alpha and gutters in every frame. Preserve the sprite row order and update the measured bounds, since local files can block Canvas pixel reads. Check the visible silhouettes in both the dive and the shootout.
 - When a browser sprite looks blurry at gameplay size, repack from the original art and check the Canvas backing resolution on high-density displays. Preserve its logical size, anchor, and collision geometry.
+- Put browser progress controls in the Debug menu and pause the run while it is open. Verify that granting map access preserves completion status, and require confirmation before resetting a save or discarding an active run.
+- Use a public game link for remote phone play. Verify the hosted page serves the current build over the internet.

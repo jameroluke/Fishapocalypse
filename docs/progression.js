@@ -3,34 +3,34 @@
 
   const saveKey = "Fishapocalypse.Web.Progress.v1";
   const maxWallet = 2147483647;
+  const retiredLineDepthPrices = [400, 800, 1400, 2200];
   const tutorialSteps = Object.freeze([
     "FishingFish", "FishingSoftHazard", "FishingHardObstacle", "ShootoutFish", "ShootoutHazard"
   ]);
   const shallowObstacles = ["paper_scrap", "plastic_bag", "tin_can", "rock_shelf"];
   const reefObstacles = [...shallowObstacles, "old_tire", "reef_wall"];
 
-  // Map and shop values from Assets/Config/FishingRunConfig.asset and FishingEconomyCatalog.asset.
+  // Map and shop values based on FishingRunConfig.asset and FishingEconomyCatalog.asset.
   const maps = Object.freeze([
     {
       id: "level_01", name: "Shallow Waters", difficulty: "Easy", difficultyColor: "#6ee72d",
-      depth: 100, healthMultiplier: 1, obstaclesPer100: 8, requires: "",
-      tint: "rgba(30,186,238,.557)", obstacles: Object.freeze(shallowObstacles)
+      depth: 100, fishHealth: Object.freeze({ small: 1, medium: 1, premium: 1 }), obstaclesPer100: 8, requires: "",
+      maxDepthBonus: 0, tint: "rgba(30,186,238,.557)", obstacles: Object.freeze(shallowObstacles)
     },
     {
       id: "level_02", name: "Deep Reef", difficulty: "Medium", difficultyColor: "#feb926",
-      depth: 200, healthMultiplier: 1.5, obstaclesPer100: 12, requires: "level_01",
-      tint: "rgba(5,100,140,.525)", obstacles: Object.freeze(reefObstacles)
+      depth: 200, fishHealth: Object.freeze({ small: 2, medium: 3, premium: 3 }), obstaclesPer100: 12, requires: "level_01",
+      maxDepthBonus: 1600, tint: "rgba(5,100,140,.525)", obstacles: Object.freeze(reefObstacles)
     },
     {
       id: "level_03", name: "Abyssal Trench", difficulty: "Hard", difficultyColor: "#ca3037",
-      depth: 300, healthMultiplier: 2, obstaclesPer100: 16, requires: "level_02",
-      tint: "rgba(11,31,85,.690)", obstacles: Object.freeze([...reefObstacles, "naval_mine"])
+      depth: 300, fishHealth: Object.freeze({ small: 2, medium: 3, premium: 4 }), obstaclesPer100: 16, requires: "level_02",
+      maxDepthBonus: 3000, tint: "rgba(11,31,85,.690)", obstacles: Object.freeze([...reefObstacles, "naval_mine"])
     }
   ].map(Object.freeze));
 
   const categories = {
     hook: [
-      { id: "line_depth", label: "Line Depth", unit: "m", values: [300, 350, 400, 450, 500], prices: [0, 400, 800, 1400, 2200] },
       { id: "hook_capacity", label: "Hook Capacity", unit: "", values: [30, 35, 40, 45, 50], prices: [0, 350, 750, 1300, 2200] }
     ],
     pistol: [
@@ -82,11 +82,21 @@
   function readSave(snapshot) {
     let save;
     try {
-      save = JSON.parse(snapshot);
+      save = JSON.parse(snapshot ?? "null");
     } catch {
       // The game can start with defaults when the saved data is damaged.
     }
-    const wallet = Number.isInteger(save?.wallet) && save.wallet >= 0 && save.wallet <= maxWallet ? save.wallet : 0;
+    let wallet = Number.isInteger(save?.wallet) && save.wallet >= 0 && save.wallet <= maxWallet ? save.wallet : 0;
+    if (Object.hasOwn(save?.tiers ?? {}, "line_depth")) {
+      const { line_depth: retiredTier, ...tiers } = save.tiers;
+      if (Number.isInteger(retiredTier) && retiredTier > 0 && retiredTier <= retiredLineDepthPrices.length) {
+        const refund = retiredLineDepthPrices.slice(0, retiredTier).reduce((total, price) => total + price, 0);
+        wallet = Math.min(maxWallet, wallet + refund);
+      }
+      save = { ...save, wallet, tiers };
+      // Store the refund and the removed tier together so reloading cannot issue another refund.
+      writeSave(save, snapshot);
+    }
     const unlocked = ["pistol"];
     for (const weapon of ["shotgun", "laser"]) {
       if (Array.isArray(save?.unlocked) && save.unlocked.includes(weapon) && unlocked.includes(unlocks[weapon].requires)) {
@@ -104,6 +114,7 @@
     return {
       wallet, unlocked, tiers,
       weapon: unlocked.includes(save?.weapon) ? save.weapon : "pistol",
+      allMapsUnlocked: save?.allMapsUnlocked === true,
       completedMaps: maps.filter(map => Array.isArray(save?.completedMaps) && save.completedMaps.includes(map.id)).map(map => map.id),
       tutorial: tutorialSteps.filter(step => Array.isArray(save?.tutorial) && save.tutorial.includes(step)),
       lastSettledRun: typeof save?.lastSettledRun === "string" ? save.lastSettledRun : ""
@@ -111,23 +122,30 @@
   }
 
   let state = readSave(initialSave);
-  const settledRuns = new Set([state.lastSettledRun]);
+  const settledRuns = new Set(state.lastSettledRun ? [state.lastSettledRun] : []);
 
   globalThis.addEventListener?.("storage", event => {
     if (storage && event.key === saveKey && event.storageArea === storage) {
       state = readSave(event.newValue);
-      settledRuns.add(state.lastSettledRun);
+      if (state.lastSettledRun) settledRuns.add(state.lastSettledRun);
+      else settledRuns.clear();
     }
   });
 
-  function commit(changes) {
-    state = { ...state, ...changes };
+  function writeSave(save, expectedSnapshot) {
     try {
-      storage?.setItem(saveKey, JSON.stringify(state));
+      if (storage && (expectedSnapshot === undefined || storage.getItem(saveKey) === expectedSnapshot)) {
+        storage.setItem(saveKey, JSON.stringify(save));
+      }
     } catch {
       // Keep the current session playable when the browser blocks persistence.
       storage = undefined;
     }
+  }
+
+  function commit(changes) {
+    state = { ...state, ...changes };
+    writeSave(state);
   }
 
   const ownedTier = id => state.tiers[id] ?? 0;
@@ -137,7 +155,11 @@
 
   function isMapUnlocked(id) {
     const map = maps.find(entry => entry.id === id);
-    return Boolean(map && (!map.requires || isMapCompleted(map.requires) || isMapCompleted(id)));
+    return Boolean(map && (state.allMapsUnlocked || !map.requires || isMapCompleted(map.requires) || isMapCompleted(id)));
+  }
+
+  function unlockAllMaps() {
+    commit({ allMapsUnlocked: true });
   }
 
   function completeMap(id) {
@@ -147,11 +169,11 @@
   }
 
   function stats(weapon = state.weapon) {
-    const hook = { maxDepth: effect("line_depth"), capacity: effect("hook_capacity") };
+    const hook = { capacity: effect("hook_capacity") };
     if (weapon === "shotgun") {
       const radius = effect("shotgun_spread");
       return { ...hook, damage: effect("shotgun_damage"), reload: effect("shotgun_reload"),
-        ammo: effect("shotgun_capacity"), radius, spread: radius, interval: 0 };
+        ammo: effect("shotgun_capacity"), radius, spread: radius, interval: 0.35 };
     }
     if (weapon === "laser") {
       return { ...hook, damage: effect("laser_damage"), reload: 0, ammo: 0,
@@ -210,11 +232,26 @@
     return true;
   }
 
-  function buyDemoPack() {
-    const wallet = state.wallet + demoPack.bucks;
+  function grantBucks(amount) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) return reject("Enter a positive whole number of Fish Bucks.");
+    const wallet = state.wallet + amount;
     if (wallet > maxWallet) return reject("Your wallet is full.");
     commit({ wallet });
-    return { ok: true, wallet };
+    return { ok: true, wallet, message: "" };
+  }
+
+  function buyDemoPack() {
+    return grantBucks(demoPack.bucks);
+  }
+
+  function unlockAllUpgrades() {
+    const tiers = Object.fromEntries([...upgrades].map(([id, { values }]) => [id, values.length - 1]));
+    commit({ unlocked: Object.keys(weapons), tiers });
+  }
+
+  function resetProgress() {
+    settledRuns.clear();
+    commit(readSave());
   }
 
   function settle(run, multiplier = 1) {
@@ -243,6 +280,7 @@
 
   globalThis.FishProgress = Object.freeze({
     maps, weapons, tutorialSteps, demoPack, buyDemoPack,
+    unlockAllMaps, grantBucks, unlockAllUpgrades, resetProgress,
     get wallet() { return state.wallet; },
     get weapon() { return state.weapon; },
     get tutorialSeen() { return state.tutorial.length === tutorialSteps.length; },

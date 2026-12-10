@@ -19,7 +19,7 @@
     <header class="topbar">
       <button id="sound" class="sound" type="button" aria-pressed="false" title="Toggle sound">Sound on</button>
       <div class="wallet" aria-label="Fish Bucks in your wallet"><span class="coin" aria-hidden="true">F</span><span id="wallet">0 FB</span></div>
-      <button id="debug" class="debug" type="button" aria-pressed="false" title="Toggle gameplay diagnostics">Debug</button>
+      <button id="debug" class="debug" type="button" aria-haspopup="dialog" aria-controls="debug-menu">Debug</button>
     </header>
 
     <section id="harbor" class="screen" aria-label="Harbor">
@@ -28,10 +28,7 @@
         <div class="section-label">Equip a weapon</div>
         <div id="weapons" class="weapons" aria-label="Weapons"></div>
         <button id="select-map" type="button" class="button primary">Choose level</button>
-        <div class="harbor-actions">
-          <button id="start-demo" type="button" class="button secondary">Demo mode</button>
-          <button id="open-shop" type="button" class="button secondary">Harbor Shop</button>
-        </div>
+        <button id="open-shop" type="button" class="button secondary">Harbor Shop</button>
         <p class="controls">Drag or use A / D to steer · Tap or click to shoot</p>
       </div>
     </section>
@@ -39,7 +36,6 @@
     <section id="maps" class="screen menu-screen" aria-labelledby="maps-title" hidden>
       <div class="menu">
         <div class="menu-header"><h1 id="maps-title">Choose level</h1><button type="button" class="back" data-back>Back</button></div>
-        <p id="demo-info" class="controls" hidden>Practice any level in a session separate from your save.</p>
         <div id="map-list" class="map-list"></div>
         <button id="dive" type="button" class="button primary">Play</button>
       </div>
@@ -65,10 +61,6 @@
       <div class="hud-bottom">
         <div id="phase" class="phase"></div>
         <p id="hint"></p>
-        <div id="demo-actions" class="demo-actions" hidden>
-          <button id="demo-reel" class="back" type="button" disabled>Reel in</button>
-          <button id="exit-demo" class="back" type="button">Exit demo</button>
-        </div>
       </div>
     </section>
 
@@ -87,7 +79,8 @@
           <div><dt>Fish shot</dt><dd id="result-shot"></dd></div>
           <div><dt>Fish rewards</dt><dd id="result-rewards"></dd></div>
           <div><dt>Hazard penalties</dt><dd id="result-penalties"></dd></div>
-          <div id="result-payout-row" class="payout"><dt>Payout</dt><dd id="result-payout"></dd></div>
+          <div id="result-depth-bonus-row" hidden><dt>Depth bonus</dt><dd id="result-depth-bonus"></dd></div>
+          <div class="payout"><dt>Payout</dt><dd id="result-payout"></dd></div>
         </dl>
         <button id="settle" type="button" class="button primary">Settle payout</button>
         <button id="watch-ad" type="button" class="button secondary" hidden>Watch demo ad · 2× payout</button>
@@ -96,21 +89,45 @@
       </div>
     </section>
 
-    <dialog id="demo-ad" class="demo-dialog" aria-labelledby="demo-ad-title" aria-describedby="demo-ad-info">
+    <dialog id="debug-menu" class="game-dialog" aria-labelledby="debug-title">
+      <div class="menu">
+        <div class="menu-header">
+          <h2 id="debug-title">Debug options</h2>
+          <form method="dialog"><button id="debug-close" type="submit" class="back" autofocus>Close</button></form>
+        </div>
+        <div id="debug-options" class="debug-options">
+          <button id="debug-unlock-maps" type="button" class="button secondary">Unlock all maps</button>
+          <button id="debug-give-coins" type="button" class="button secondary">Give 1,000 Fish Bucks</button>
+          <button id="debug-unlock-upgrades" type="button" class="button secondary">Unlock all upgrades</button>
+          <button id="debug-skip-tutorial" type="button" class="button secondary">Skip tutorial</button>
+          <button id="debug-diagnostics" type="button" class="button secondary" aria-pressed="false">FPS and hitboxes</button>
+          <button id="debug-reset" type="button" class="button danger">Reset all progress</button>
+        </div>
+        <div id="debug-confirm" class="debug-options" hidden>
+          <p class="dialog-copy">Clear your Fish Bucks, map progress, weapons, upgrades, and tutorial progress?</p>
+          <p id="debug-reset-run" class="dialog-copy" hidden>This also discards the current run.</p>
+          <button id="debug-cancel-reset" type="button" class="button secondary">Cancel</button>
+          <button id="debug-confirm-reset" type="button" class="button danger">Reset progress</button>
+        </div>
+        <p id="debug-message" class="shop-message" role="status"></p>
+      </div>
+    </dialog>
+
+    <dialog id="demo-ad" class="game-dialog" aria-labelledby="demo-ad-title" aria-describedby="demo-ad-info">
       <div class="menu">
         <h2 id="demo-ad-title">Demo ad</h2>
-        <p id="demo-ad-info" class="demo-copy">Finish the preview to double this run’s payout.</p>
+        <p id="demo-ad-info" class="dialog-copy">Finish the preview to double this run’s payout.</p>
         <progress id="ad-progress" aria-label="Demo ad progress" value="0"></progress>
-        <p id="ad-remaining" class="demo-copy"></p>
+        <p id="ad-remaining" class="dialog-copy"></p>
         <form method="dialog"><button type="submit" class="button secondary" autofocus>Cancel</button></form>
       </div>
     </dialog>
 
-    <dialog id="demo-purchase" class="demo-dialog" aria-labelledby="demo-purchase-title" aria-describedby="demo-purchase-info">
+    <dialog id="demo-purchase" class="game-dialog" aria-labelledby="demo-purchase-title" aria-describedby="demo-purchase-info">
       <div class="menu">
         <h2 id="demo-purchase-title">Demo purchase</h2>
         <div class="demo-pack"><strong id="demo-pack-amount"></strong><span id="demo-pack-price"></span></div>
-        <p id="demo-purchase-info" class="demo-copy">This is a simulated purchase. You won’t be charged.</p>
+        <p id="demo-purchase-info" class="dialog-copy">This is a simulated purchase. You won’t be charged.</p>
         <button id="confirm-purchase" type="button" class="button primary">Simulate purchase</button>
         <form method="dialog"><button type="submit" class="button secondary" autofocus>Cancel</button></form>
         <p id="purchase-message" class="shop-message" role="status"></p>

@@ -79,7 +79,7 @@ button:disabled { cursor: default; opacity: .65; }
 .sound, .debug { pointer-events: auto; }
 .sound { justify-self: start; }
 .debug { justify-self: end; }
-.debug[aria-pressed="true"] { background: var(--gold); border-color: #fff0ad; }
+.debug[data-diagnostics="true"] { background: var(--gold); border-color: #fff0ad; }
 .wallet { display: flex; align-items: center; gap: .45em; font-variant-numeric: tabular-nums; }
 .back { background: var(--foam); border-color: var(--aqua-edge); box-shadow: none; }
 
@@ -128,8 +128,6 @@ button:disabled { cursor: default; opacity: .65; }
   padding: 3.75cqw;
 }
 
-.harbor-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2cqw; }
-
 .section-label {
   color: var(--muted);
   font-weight: 900;
@@ -175,8 +173,11 @@ button:disabled { cursor: default; opacity: .65; }
 .primary { background: var(--gold); border-color: #fff0ad; color: #503819; box-shadow: 0 1cqw 0 var(--gold-edge); }
 .primary:hover:not(:disabled) { background: #ffe27c; }
 .secondary, .shop-tabs button, .buy { background: var(--aqua); color: var(--ink); border-color: var(--aqua-edge); }
-.secondary:hover:not(:disabled), .back:hover:not(:disabled), .sound:hover:not(:disabled), .debug:hover[aria-pressed="false"]:not(:disabled),
+.secondary:hover:not(:disabled), .back:hover:not(:disabled), .sound:hover:not(:disabled), .debug:hover:not([data-diagnostics="true"]),
 .shop-tabs button:hover[aria-pressed="false"], .buy:hover:not(:disabled) { background: #d4f3f5; }
+
+.danger { background: #f7c5ae; border-color: #c67c60; color: #692e20; }
+.danger:hover { background: #ffd6c0; }
 
 .controls, .shop-message, .result-map {
   margin: 0;
@@ -247,7 +248,7 @@ h2 { font-size: clamp(1.1rem, 5.4cqw, 1.75rem); }
 }
 .shop-tabs button[aria-pressed="true"] { background: var(--gold); border-color: #b97c38; }
 
-.demo-dialog {
+.game-dialog {
   width: 90cqw;
   max-width: calc(100vw - 1rem);
   padding: 0;
@@ -256,9 +257,11 @@ h2 { font-size: clamp(1.1rem, 5.4cqw, 1.75rem); }
   overflow: visible;
 }
 
-.demo-dialog::backdrop { background: #123e53a6; }
-.demo-dialog .menu { max-height: 85dvh; }
-.demo-copy { margin: 0; color: var(--muted); font-size: clamp(.77rem, 4cqw, 1.07rem); line-height: 1.4; }
+.game-dialog::backdrop { background: #123e53a6; }
+.game-dialog .menu { max-height: 85dvh; }
+.dialog-copy { margin: 0; color: var(--muted); font-size: clamp(.77rem, 4cqw, 1.07rem); line-height: 1.4; }
+.debug-options { display: grid; gap: 2cqw; }
+.debug-options .button[aria-pressed="true"] { background: var(--gold); border-color: #b97c38; }
 .demo-pack {
   display: flex;
   align-items: center;
@@ -272,7 +275,7 @@ h2 { font-size: clamp(1.1rem, 5.4cqw, 1.75rem); }
   font-size: clamp(.8rem, 4.3cqw, 1.25rem);
 }
 
-.demo-dialog progress { width: 100%; height: 1rem; accent-color: #218393; }
+.game-dialog progress { width: 100%; height: 1rem; accent-color: #218393; }
 
 .hud-top {
   display: grid;
@@ -324,8 +327,6 @@ h2 { font-size: clamp(1.1rem, 5.4cqw, 1.75rem); }
 
 .phase { color: var(--ink); font-family: var(--heading-font); font-weight: 900; font-size: clamp(.83rem, 4.25cqw, 1.2rem); }
 #hint { margin: .3em 0 0; color: var(--muted); font-size: clamp(.68rem, 3.3cqw, .95rem); }
-.demo-actions { display: flex; justify-content: center; gap: 2cqw; margin-top: 1.8cqw; }
-.demo-actions button { pointer-events: auto; }
 
 .lesson {
   position: absolute;
