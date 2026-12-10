@@ -327,6 +327,7 @@ h2 { font-size: clamp(1.1rem, 5.4cqw, 1.75rem); }
 
 .phase { color: var(--ink); font-family: var(--heading-font); font-weight: 900; font-size: clamp(.83rem, 4.25cqw, 1.2rem); }
 #hint { margin: .3em 0 0; color: var(--muted); font-size: clamp(.68rem, 3.3cqw, .95rem); }
+#reel-in { min-height: max(44px, 10.25cqw); margin-top: 1.8cqw; pointer-events: auto; touch-action: manipulation; }
 
 .lesson {
   position: absolute;

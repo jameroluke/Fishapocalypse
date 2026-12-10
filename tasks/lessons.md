@@ -24,3 +24,5 @@
 - When a browser sprite looks blurry at gameplay size, repack from the original art and check the Canvas backing resolution on high-density displays. Preserve its logical size, anchor, and collision geometry.
 - Put browser progress controls in the Debug menu and pause the run while it is open. Verify that granting map access preserves completion status, and require confirmation before resetting a save or discarding an active run.
 - Use a public game link for remote phone play. Verify the hosted page serves the current build over the internet.
+- When diagnosing a full hook, check catch capacity and depth separately. Verify that the hook holds its fish limit and automatically reels at the map floor or after hitting a hard obstacle.
+- Give players a visible Reel In choice when the hook is full. Test early payout separately from the map clear and verify the control responds to touch.

@@ -7,10 +7,10 @@
   <meta name="description" content="Dive for fish, reel them in, and blast your catch in Fishapocalypse.">
   <title>Fishapocalypse</title>
   <link rel="icon" href="media/hook.webp" type="image/webp">
-  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game.css?v=reel-in">
   <script defer src="progression.js"></script>
   <script defer src="render.js"></script>
-  <script defer src="game.js"></script>
+  <script defer src="game.js?v=reel-in"></script>
 </head>
 <body>
   <main id="game" aria-label="Fishapocalypse">
@@ -61,6 +61,7 @@
       <div class="hud-bottom">
         <div id="phase" class="phase"></div>
         <p id="hint"></p>
+        <button id="reel-in" type="button" class="button primary" hidden>Reel In</button>
       </div>
     </section>
 

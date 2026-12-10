@@ -645,9 +645,17 @@
     if (run.laserHeld && pointer) fire(pointer);
   }
 
+  function canReelEarly() {
+    return screen === "hud" && scene.phase === "descend" && !lesson && !debugDialog.open &&
+      run.count >= run.stats.capacity;
+  }
+
   function syncHud() {
     const shooting = scene.phase === "shoot";
     const reeling = scene.phase === "reel";
+    const reelButton = byId("reel-in");
+    const hideReel = !canReelEarly();
+    if (reelButton.hidden !== hideReel) reelButton.hidden = hideReel;
     const count = shooting
       ? scene.encounters.filter((item) => item.kind === "fish" && item.state === "airborne").length
       : run.count;
@@ -882,6 +890,12 @@
   });
   byId("settle").addEventListener("click", settle);
   byId("next-run").addEventListener("click", showHarbor);
+  byId("reel-in").addEventListener("click", () => {
+    if (!canReelEarly()) return;
+    clearControls();
+    beginReel("Reeled in early");
+    syncHud();
+  });
   byId("lesson-next").addEventListener("click", finishLesson);
   byId("debug").addEventListener("click", openDebug);
   byId("debug-unlock-maps").addEventListener("click", () => {
