@@ -14,17 +14,20 @@
   const maps = Object.freeze([
     {
       id: "level_01", name: "Shallow Waters", difficulty: "Easy", difficultyColor: "#6ee72d",
-      depth: 100, fishHealth: Object.freeze({ small: 1, medium: 1, premium: 1 }), obstaclesPer100: 8, requires: "",
+      depth: 100, fishHealth: Object.freeze({ fragile: 1, small: 1, medium: 1, sturdy: 1, premium: 2 }),
+      obstaclesPer100: 8, requires: "",
       maxDepthBonus: 0, floorBonus: 0, tint: "rgba(30,186,238,.557)", obstacles: Object.freeze(shallowObstacles)
     },
     {
       id: "level_02", name: "Deep Reef", difficulty: "Medium", difficultyColor: "#feb926",
-      depth: 200, fishHealth: Object.freeze({ small: 2, medium: 3, premium: 3 }), obstaclesPer100: 12, requires: "level_01",
+      depth: 200, fishHealth: Object.freeze({ fragile: 1, small: 2, medium: 2, sturdy: 3, premium: 3 }),
+      obstaclesPer100: 12, requires: "level_01",
       maxDepthBonus: 1600, floorBonus: 600, tint: "rgba(5,100,140,.525)", obstacles: Object.freeze(reefObstacles)
     },
     {
       id: "level_03", name: "Abyssal Trench", difficulty: "Hard", difficultyColor: "#ca3037",
-      depth: 300, fishHealth: Object.freeze({ small: 2, medium: 3, premium: 4 }), obstaclesPer100: 16, requires: "level_02",
+      depth: 300, fishHealth: Object.freeze({ fragile: 2, small: 2, medium: 3, sturdy: 3, premium: 4 }),
+      obstaclesPer100: 16, requires: "level_02",
       maxDepthBonus: 3000, floorBonus: 600, tint: "rgba(11,31,85,.690)", obstacles: Object.freeze([...reefObstacles, "naval_mine"])
     }
   ].map(Object.freeze));

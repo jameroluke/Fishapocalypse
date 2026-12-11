@@ -31,10 +31,16 @@
   const adDialog = byId("demo-ad");
   const purchaseDialog = byId("demo-purchase");
 
+  // Sprite, reward, swim speed, typical weight in kg, and health type.
   const fish = [
-    ["small_fry_a", 10, 0.8], ["small_fry_b", 15, 1], ["small_fry_c", 20, 1.2],
-    ["small_fry_d", 25, 0.9], ["small_fry_e", 25, 1.1],
-    ["medium_swimmer_a", 50, 1.6], ["medium_swimmer_b", 75, 2], ["medium_swimmer_c", 100, 2.4],
+    ["small_fry_a", 10, 0.8, 0.3, "fragile"],
+    ["small_fry_b", 15, 1, 0.4, "fragile"],
+    ["small_fry_c", 20, 1.2, 0.5, "small"],
+    ["small_fry_d", 25, 0.9, 0.6, "small"],
+    ["small_fry_e", 25, 1.1, 0.7, "small"],
+    ["medium_swimmer_a", 50, 1.6, 1.25, "medium"],
+    ["medium_swimmer_b", 75, 2, 1.5, "sturdy"],
+    ["medium_swimmer_c", 100, 2.4, 1.75, "premium"],
   ];
   // Display extents and browser collision radii, in metres.
   const obstacles = {
@@ -53,7 +59,7 @@
     catch: ["Catch fish", "Drag left or right to catch fish. You can also use A / D or the arrow keys."],
     trash: ["Avoid trash", "Trash gets caught on your line. Steer around it."],
     obstacle: ["Watch out", "Rocks and mines end your dive early."],
-    shoot: ["Shoot fish", "Tap or click the highlighted fish to earn Fish Bucks."],
+    shoot: ["Shoot fish", "Tap or click the highlighted fish. Earn Fish Bucks when its health runs out."],
     hazard: ["Avoid hazards", "Shooting airborne trash costs Fish Bucks."],
   };
   const tutorialSteps = {
@@ -319,14 +325,13 @@
     play("coins");
   }
 
-  function makeFish(sprite, reward, speed, d) {
+  function makeFish(sprite, reward, speed, weight, healthType, d) {
     const medium = reward >= 50;
-    const { small, medium: mediumHp, premium } = scene.map.fishHealth;
-    const maxHp = reward >= 100 ? premium : medium ? mediumHp : small;
+    const maxHp = scene.map.fishHealth[healthType];
     const width = (medium ? 1.77 : 1.38) * fishSize;
     const xLimit = worldEdge - width / 2 - 0.24;
     return {
-      sprite, reward, speed, d, kind: "fish", state: "swim", weight: medium ? 1.5 : 0.5,
+      sprite, reward, speed, weight, d, kind: "fish", state: "swim",
       width, height: (medium ? 1.08 : 0.8) * fishSize, hitX: (medium ? 0.76 : 0.62) * fishSize,
       hitY: (medium ? 0.43 : 0.34) * fishSize, x: rand(-xLimit, xLimit),
       facing: Math.random() < 0.5 ? -1 : 1, angle: rand(-0.17, 0.17), hp: maxHp, maxHp,
@@ -512,7 +517,8 @@
       item.x = spread * 0.65;
       item.d = 0.15 + Math.abs(spread) * 0.14;
       item.vx = spread * 2.5;
-      item.vd = -Math.max(35 * (1 - item.weight / 50), Math.sqrt(2 * gravity * 20));
+      const tossWeight = item.kind === "fish" ? item.weight * rand(0.94, 1.06) : item.weight;
+      item.vd = -Math.max(35 * (1 - tossWeight / 50), Math.sqrt(2 * gravity * 20));
       item.spin = (index % 2 ? 1 : -1) * Math.PI / 2;
       item.state = "airborne";
     });
