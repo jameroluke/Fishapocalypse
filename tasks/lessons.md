@@ -26,3 +26,8 @@
 - Use a public game link for remote phone play. Verify the hosted page serves the current build over the internet.
 - When diagnosing a full hook, check catch capacity and depth separately. Verify that the hook holds its fish limit and automatically reels at the map floor or after hitting a hard obstacle.
 - Give players a visible Reel In choice when the hook is full. Test early payout separately from the map clear and verify the control responds to touch.
+- Keep routine HTML changes local for review. Push to GitHub Pages only when the user explicitly asks to push or publish the current changes.
+- When a player rejects icon options, vary the subject, silhouette, and color palette across the next set. Preview the candidates at favicon size and wait for the player's choice before using one in the game.
+- When a player supplies a reference for an icon revision, identify its specific rendering traits and apply them to original FishApocalypse subjects. Check whether the silhouette still reads at 16 and 32 pixels.
+- When an icon needs to represent gameplay, use the game's own palette and equipment shapes. Show each requested action in the composition and check that its main cues are distinct at favicon size.
+- For the FishApocalypse icon, represent aiming with a crosshair on the airborne fish and preserve the three-prong grapple as the fishing cue.

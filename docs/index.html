@@ -8,9 +8,9 @@
   <title>Fishapocalypse</title>
   <link rel="icon" href="media/hook.webp" type="image/webp">
   <link rel="stylesheet" href="game.css?v=reel-in">
-  <script defer src="progression.js?v=reel-distance"></script>
+  <script defer src="progression.js?v=floor-bonus"></script>
   <script defer src="render.js"></script>
-  <script defer src="game.js?v=reel-distance"></script>
+  <script defer src="game.js?v=floor-bonus"></script>
 </head>
 <body>
   <main id="game" aria-label="Fishapocalypse">
@@ -81,6 +81,7 @@
           <div><dt>Fish rewards</dt><dd id="result-rewards"></dd></div>
           <div><dt>Hazard penalties</dt><dd id="result-penalties"></dd></div>
           <div id="result-depth-bonus-row" hidden><dt>Depth bonus</dt><dd id="result-depth-bonus"></dd></div>
+          <div id="result-floor-bonus-row" hidden><dt>Floor bonus</dt><dd id="result-floor-bonus"></dd></div>
           <div class="payout"><dt>Payout</dt><dd id="result-payout"></dd></div>
         </dl>
         <button id="settle" type="button" class="button primary">Settle payout</button>

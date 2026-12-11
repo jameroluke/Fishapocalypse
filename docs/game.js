@@ -15,6 +15,7 @@
   const fishSize = 1.35;
   const obstacleSize = 1.3;
   const shotgunTargetsPerShell = 4;
+  const laserTargetsPerPulse = 2;
   const depthBonusCurve = 1.5;
   const maxBonusPerEarnedBuck = 5;
   const demoAdSeconds = 3;
@@ -547,7 +548,10 @@
 
   function hit(item) {
     if (item.kind === "trash") {
+      const laser = run.weapon === "laser";
+      if (laser && item.laserPenaltyPaid) return;
       const applied = Math.min(item.penalty, run.balance);
+      if (laser && applied > 0) item.laserPenaltyPaid = true;
       run.balance -= applied;
       run.penalties += applied;
       feedback(item, `−${applied} FB`, "#ffb99b");
@@ -575,8 +579,9 @@
     if (scene.phase !== "shoot" || run.finishIn != null || run.reload > 0 || run.seconds < run.nextShot) return false;
     // The next shootout frame may not have processed the final fish yet.
     if (!scene.encounters.some((item) => item.kind === "fish" && item.state === "airborne")) return false;
+    const laser = run.weapon === "laser";
     if (run.stats.interval > 0) run.nextShot = run.seconds + run.stats.interval;
-    if (run.weapon !== "laser" && --run.ammo === 0) run.reload = run.stats.reload;
+    if (!laser && --run.ammo === 0) run.reload = run.stats.reload;
     play(run.weapon);
     const d = guided ? guided.d : worldDepth(position);
     const x = guided ? guided.x : position.x;
@@ -584,13 +589,14 @@
     if (guided) { hit(guided); return true; }
     const tolerance = run.weapon === "pistol" && position.touch ? 0.44 : run.stats.radius;
     const targets = scene.encounters.filter((item) => item.state === "airborne" &&
-      item.d < 0 && near(item, x, d, tolerance));
+      item.d < 0 && !(laser && item.laserPenaltyPaid) && near(item, x, d, tolerance));
     const nearestFirst = (a, b) => Math.hypot(a.x - x, a.d - d) - Math.hypot(b.x - x, b.d - d);
     if (run.weapon === "pistol") {
       const target = targets.sort(nearestFirst)[0];
       if (target) hit(target);
     } else {
-      const hits = run.weapon === "shotgun" ? targets.sort(nearestFirst).slice(0, shotgunTargetsPerShell) : targets;
+      const maxTargets = laser ? laserTargetsPerPulse : shotgunTargetsPerShell;
+      const hits = targets.sort(nearestFirst).slice(0, maxTargets);
       // Apply rewards before penalties so the zero floor applies to the whole shot.
       hits.sort((a, b) => Number(a.kind === "trash") - Number(b.kind === "trash")).forEach(hit);
     }
@@ -699,7 +705,8 @@
       Math.floor(scene.map.maxDepthBonus * depthFraction ** depthBonusCurve),
       run.balance * maxBonusPerEarnedBuck,
     );
-    run.balance += depthBonus;
+    const floorBonus = run.reachedBottom ? scene.map.floorBonus : 0;
+    run.balance += depthBonus + floorBonus;
     const nextMap = progress.maps.find((map) => map.requires === scene.map.id && !progress.isMapUnlocked(map.id));
     if (run.reachedBottom) progress.completeMap(scene.map.id);
     const reachedReelLimit = run.deepest === run.depthLimit && run.depthLimit < scene.map.depth;
@@ -712,6 +719,8 @@
     byId("result-penalties").textContent = `−${fb(run.penalties)}`;
     byId("result-depth-bonus-row").hidden = depthBonus === 0;
     byId("result-depth-bonus").textContent = fb(depthBonus);
+    byId("result-floor-bonus-row").hidden = floorBonus === 0;
+    byId("result-floor-bonus").textContent = fb(floorBonus);
     byId("result-payout").textContent = fb(run.balance);
     byId("result-message").textContent = "";
     byId("watch-ad").hidden = run.balance <= 0;
